@@ -25,12 +25,13 @@
     return list;
   }
   const issues = () => data('issues').slice().sort((a, b) => b.num - a.num);
+  const mainIssues = () => issues().filter(i => Number.isInteger(Number(i.num)));
   const articles = () => data('articles');
   const coverOf = i => safeUrl(i.cover) || (i.folder ? `${i.folder}/cover.jpg` : '');
 
   // ---------- פתיחה: ערימת השערים ----------
   function renderHero() {
-    const list = issues().slice(0, 3);
+    const list = mainIssues().slice(0, 3);
     const box = $('hero-covers');
     if (!box || !list.length) return;
     box.innerHTML = list.map((i, n) => `
@@ -92,12 +93,12 @@
     const empty = $('issue-empty');
     if (empty) empty.hidden = all.length > 0;
     $('issue-list').innerHTML = list.map((i, n) => `
-      <button class="issue ${n === 0 && !filtered ? 'issue--new' : ''}" type="button" data-issue="${i.num}" aria-label="גיליון ${i.num}, ${esc(i.title)}, ${esc(i.date)}">
+      <button class="issue ${n === 0 && !filtered ? 'issue--new' : ''}" type="button" data-issue="${i.num}" aria-label="${i.label ? esc(i.label) : `גיליון ${i.num}`}, ${esc(i.title)}, ${esc(i.date)}">
         ${n === 0 && !filtered ? '<span class="issue__tag">הגיליון החדש</span>' : ''}
         <span class="issue__cover">${coverOf(i) ? `<img src="${esc(coverOf(i))}" alt="" loading="lazy" width="440" height="570">` : ''}
           <span class="issue__open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5c3-1.3 6.3-1.3 10 .8 3.7-2.1 7-2.1 10-.8V19c-3-1.3-6.3-1.3-10 .8-3.7-2.1-7-2.1-10-.8z"/><path d="M12 6.3v13.5"/></svg></span>
         </span>
-        <span class="issue__num">${i.num}</span>
+        <span class="issue__num">${esc(i.label || i.num)}</span>
         <span class="issue__title">${esc(i.title)}</span>
         <span class="issue__date">${esc(i.date)}</span>
       </button>`).join('');
@@ -219,7 +220,7 @@
     V.zoom = false;
     viewer.classList.remove('viewer--zoom');
     $('viewer-zoom').setAttribute('aria-pressed', 'false');
-    $('viewer-title').textContent = `גיליון ${issue.num} · ${issue.title}`;
+    $('viewer-title').textContent = `${issue.label || `גיליון ${issue.num}`} · ${issue.title}`;
     $('viewer-sub').textContent = `${issue.date} · ${total()} עמודים`;
     const pdf = safeUrl(issue.pdf);
     $('viewer-pdf').hidden = !pdf;
@@ -393,7 +394,7 @@
   // ---------- לחיצות ----------
   document.addEventListener('click', e => {
     const latest = e.target.closest('[data-open-latest]');
-    if (latest) { e.preventDefault(); const i = issues()[0]; if (i) openIssue(i.num, 1); return; }
+    if (latest) { e.preventDefault(); const i = mainIssues()[0]; if (i) openIssue(i.num, 1); return; }
     const rl = e.target.closest('[data-reel]');
     if (rl) { openReel(rl.dataset.reel); return; }
     if (e.target.closest('[data-open-reel]')) { openReel(null); return; }
@@ -425,6 +426,6 @@
   syncMail();
   addEventListener('paper:data', () => { renderAll(); syncMail(); });
   addEventListener('lazy:applied', syncMail);
-  const m = location.hash.match(/^#gilayon-(\d+)(?:-(\d+))?$/);
+  const m = location.hash.match(/^#gilayon-(\d+(?:\.\d+)?)(?:-(\d+))?$/);
   if (m) openIssue(m[1], m[2]);
 })();

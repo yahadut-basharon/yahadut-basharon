@@ -122,6 +122,7 @@ window.PAPER = {
     { num: 721, title: 'פרשת בראשית', date: '8.10.2026', pages: 32 },
     { num: 720, title: 'גיליון חג הסוכות', date: '24.9.2026', pages: 33 },
     { num: 719, title: 'פרשת האזינו', date: '17.9.2026', pages: 33 },
+    { num: 718.5, label: 'מוסף', title: 'משפיעים 2026 · קובעי הטון', date: '9.9.2026', pages: 6 },
     { num: 718, title: 'מגזין ראש השנה', date: '9.9.2026', pages: 49 },
     { num: 717, title: 'פרשת נצבים וילך', date: '3.9.2026', pages: 48 },
     { num: 716, title: 'פרשת כי תבוא', date: '27.8.2026', pages: 36 },
