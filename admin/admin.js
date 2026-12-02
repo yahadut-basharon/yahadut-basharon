@@ -78,7 +78,7 @@
       if (!S.demo.setContent(content)) throw new Error('הדפדפן לא הצליח לשמור. אולי התמונה גדולה מדי.');
     },
     async uploadImage(key, file) { return shrinkToDataUrl(file, key === 'brand.logo' ? 600 : 1400); },
-    async uploadFile() { throw new Error('העלאת קובץ PDF תעבוד אחרי חיבור האתר לענן. בינתיים אפשר להדביק קישור לקובץ.'); }
+    async uploadFile() { throw new Error('העלאת קובץ (PDF או סרטון) תעבוד אחרי חיבור האתר לענן. בינתיים אפשר להדביק קישור לקובץ.'); }
   };
 
   // במצב הדגמה מקטינים תמונות כדי שייכנסו לזיכרון של הדפדפן
@@ -197,6 +197,7 @@
     { id: 'leads', label: 'פניות' },
     { id: 'articles', label: 'כתבות' },
     { id: 'issues', label: 'גיליונות' },
+    { id: 'videos', label: 'סרטונים' },
     { id: 'texts', label: 'טקסטים' },
     { id: 'images', label: 'לוגו ותמונות' },
     { id: 'settings', label: 'פרטי קשר וצבעים' }
@@ -252,7 +253,7 @@
     root.querySelectorAll('.adm-tab').forEach(b => b.classList.toggle('adm-tab--on', b.dataset.tab === id));
     const main = root.querySelector('.adm-main');
     main.onclick = main.onchange = main.oninput = null;
-    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, texts: viewTexts, images: viewImages, settings: viewSettings })[id](main);
+    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, videos: viewVideos, texts: viewTexts, images: viewImages, settings: viewSettings })[id](main);
   }
 
   function markDirty(key, value) {
@@ -368,7 +369,7 @@
   const writeList = (key, list) => markDirty(key, JSON.stringify(list));
   const field = (label, html, hint) => `<label class="adm-field"><span>${label}</span>${html}${hint ? `<small class="adm-hint">${hint}</small>` : ''}</label>`;
   const today = () => new Date().toLocaleDateString('he-IL').replace(/\//g, '.');
-  const okImg = u => /^(https:\/\/|data:image\/|issues\/|assets\/|articles\/)/.test(String(u || ''));
+  const okImg = u => /^(https:\/\/|data:image\/|issues\/|assets\/|articles\/|videos\/)/.test(String(u || ''));
 
   async function pickImage(input) {
     const file = input.files && input.files[0];
@@ -539,6 +540,67 @@
       if (pdf && !/^https:\/\//.test(pdf)) { toast('הקישור לקובץ צריך להתחיל ב-https://', true); return; }
       writeList('data.issues', [{ num, title: f.title.value.trim(), date: f.date.value.trim(), pdf, cover }, ...list]);
       viewIssues(main); toast('הגיליון נוסף. לחצו "שמירה" כדי לפרסם.');
+    };
+  }
+
+  // ---------- סרטונים ----------
+  function viewVideos(main) {
+    const list = readList('data.videos').sort((a, b) => b.num - a.num);
+    const nextNum = (list[0] ? Number(list[0].num) : 0) + 1;
+    main.innerHTML = `
+      <div class="adm-head"><div><h2>סרטונים</h2><p>${list.length} סרטונים באתר. החדש ביותר מופיע ראשון, והכפתור "לסרטון של השבוע" פותח אותו.</p></div></div>
+      <form class="adm-card adm-group adm-group--flat" data-vid-form>
+        <h3>הוספת סרטון חדש</h3>
+        <div class="adm-row">
+          ${field('מספר גיליון', `<input name="num" inputmode="numeric" required value="${nextNum}">`)}
+          ${field('פרשה או שם', `<input name="title" required placeholder="למשל: פרשת וישב">`)}
+          ${field('תאריך', `<input name="date" value="${today()}">`)}
+        </div>
+        ${field('קישור לקובץ הסרטון (MP4)', `<input name="src" dir="ltr" placeholder="https://...">`, 'מדביקים קישור, או מעלים את הסרטון בכפתור.')}
+        <div class="adm-image__actions">
+          <label class="adm-btn adm-btn--ghost-dark adm-btn--sm">העלאת סרטון<input type="file" accept="video/mp4,video/*" data-vid-file hidden></label>
+          <label class="adm-btn adm-btn--ghost-dark adm-btn--sm">תמונת שער<input type="file" accept="image/*" data-vid-cover hidden></label>
+          <span class="adm-hint" data-vid-status></span>
+        </div>
+        <p class="adm-hint">אפשר גם לשים את הסרטון בתיקיית "חומרים" ולבקש מ-Claude להוסיף אותו. ככה הוא גם מוכן לנגינה מהירה בכל טלפון.</p>
+        <button class="adm-btn adm-btn--yellow" type="submit">הוספת הסרטון</button>
+      </form>
+      <div class="adm-leads">${list.map(v => `
+        <article class="adm-card adm-item">
+          ${okImg(v.poster) ? `<img src="${esc(v.poster)}" alt="">` : '<span class="adm-item__noimg"></span>'}
+          <div class="adm-item__text"><b>גיליון ${esc(v.num)} · ${esc(v.title)}</b><small>${esc(v.date || '')}</small></div>
+          <div class="adm-item__act"><button class="adm-link adm-link--danger" data-vid-del="${esc(v.num)}">הסרה</button></div>
+        </article>`).join('')}</div>`;
+    const form = main.querySelector('[data-vid-form]');
+    let poster = '';
+    const status = t => { main.querySelector('[data-vid-status]').textContent = t; };
+    main.onchange = async e => {
+      if (e.target.matches('[data-vid-cover]')) { const url = await pickImage(e.target); if (url) { poster = url; status('תמונת השער מוכנה'); } }
+      if (e.target.matches('[data-vid-file]') && e.target.files[0]) {
+        const file = e.target.files[0];
+        if (file.size > 45 * 1024 * 1024) { toast('הסרטון גדול מ-45MB', true); return; }
+        status('מעלה את הסרטון...');
+        try { form.elements.src.value = await api.uploadFile('video-' + form.elements.num.value, file); status('הסרטון עלה'); }
+        catch (err) { status(''); toast(err.message || 'ההעלאה נכשלה', true); }
+      }
+    };
+    main.onclick = e => {
+      const del = e.target.closest('[data-vid-del]');
+      if (del && confirm(`להסיר את הסרטון של גיליון ${del.dataset.vidDel} מהאתר? הקובץ עצמו נשאר בתיקייה.`)) {
+        writeList('data.videos', list.filter(v => String(v.num) !== del.dataset.vidDel));
+        viewVideos(main); toast('הוסר. לחצו "שמירה" כדי לאשר.');
+      }
+    };
+    form.onsubmit = e => {
+      e.preventDefault();
+      const f = form.elements;
+      const num = Number(f.num.value);
+      if (!num) { toast('חסר מספר גיליון', true); return; }
+      if (list.some(v => Number(v.num) === num)) { toast('כבר יש סרטון לגיליון הזה', true); return; }
+      const src = f.src.value.trim();
+      if (!/^https:\/\//.test(src)) { toast('צריך קישור לסרטון שמתחיל ב-https://, או להעלות את הסרטון', true); return; }
+      writeList('data.videos', [{ num, title: f.title.value.trim(), date: f.date.value.trim(), src, poster }, ...list]);
+      viewVideos(main); toast('הסרטון נוסף. לחצו "שמירה" כדי לפרסם.');
     };
   }
 

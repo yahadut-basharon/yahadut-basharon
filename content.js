@@ -46,7 +46,7 @@
     });
     // כתבות וגיליונות: נשמרים כרשימה אחת (JSON) לכל סוג
     const P = window.PAPER || {};
-    ['articles', 'issues'].forEach(k => { defaults['data.' + k] = JSON.stringify(P[k] || []); });
+    ['articles', 'issues', 'videos'].forEach(k => { defaults['data.' + k] = JSON.stringify(P[k] || []); });
     const css = getComputedStyle(document.documentElement);
     for (const [k, v] of Object.entries(THEME_VARS)) defaults[k] = css.getPropertyValue(v).trim();
   }
@@ -174,10 +174,10 @@
     if (new URLSearchParams(location.search).has('admin')) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=10';
+      css.href = 'admin/admin.css?v=11';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=10';
+      js.src = 'admin/admin.js?v=11';
       document.body.append(js);
     }
   }

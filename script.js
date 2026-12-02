@@ -3,7 +3,7 @@
   const P = window.PAPER || { categories: [], articles: [], issues: [] };
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const safeUrl = u => (/^(https:\/\/|issues\/|assets\/|articles\/|data:image\/)/.test(String(u || '')) ? u : '');
+  const safeUrl = u => (/^(https:\/\/|issues\/|assets\/|articles\/|videos\/|data:image\/)/.test(String(u || '')) ? u : '');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // התוכן הערוך מאזור הניהול גובר על התוכן ההתחלתי שב-data.js
@@ -83,7 +83,7 @@
     more.textContent = showAll ? 'פחות גיליונות' : `לכל ${all.length} הגיליונות`;
   }
 
-  function renderAll() { renderHero(); renderFilters(); renderArticles(); renderIssues(); }
+  function renderAll() { renderHero(); renderFilters(); renderArticles(); renderIssues(); renderReels(); }
 
   // ---------- מדפדף ----------
   const V = { issue: null, page: 1, spread: false, zoom: false, ar: 612 / 792, busy: false };
@@ -297,10 +297,83 @@
   addEventListener('keydown', e => { if (!reader.hidden && e.key === 'Escape') closeReader(); });
   $('reader-page').addEventListener('click', () => { const a = readerArticle; closeReader(); if (a) openIssue(a.issue, a.page); });
 
+  // ---------- סרטונים ----------
+  const videos = () => data('videos').filter(v => safeUrl(v.src)).slice().sort((a, b) => b.num - a.num);
+  const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+  function renderReels() {
+    const list = videos();
+    const sec = $('videos');
+    if (sec) sec.hidden = !list.length;
+    document.querySelectorAll('[data-open-reel]').forEach(b => { b.hidden = !list.length; });
+    if (!$('reel-list')) return;
+    $('reel-list').innerHTML = list.map((v, n) => `
+      <button class="reel ${n === 0 ? 'reel--new' : ''}" type="button" data-reel="${esc(v.num)}" aria-label="לצפייה בסרטון של גיליון ${esc(v.num)}, ${esc(v.title)}">
+        <span class="reel__poster">
+          ${safeUrl(v.poster) ? `<img src="${esc(v.poster)}" alt="" loading="lazy" width="432" height="768">` : ''}
+          ${n === 0 ? '<span class="reel__tag">הסרטון החדש</span>' : ''}
+          <span class="reel__play">${PLAY}</span>
+        </span>
+        <span class="reel__num">גיליון <span>${esc(v.num)}</span></span>
+        <span class="reel__title">${esc(v.title)}</span>
+      </button>`).join('');
+  }
+  const reel = $('reel');
+  const rv = $('reel-video');
+  let reelIdx = 0;
+  let reelFocus = null;
+  function showReel(i) {
+    const list = videos();
+    if (!list[i]) return;
+    reelIdx = i;
+    const v = list[i];
+    rv.src = v.src;
+    if (safeUrl(v.poster)) rv.poster = v.poster; else rv.removeAttribute('poster');
+    $('reel-title').textContent = `גיליון ${v.num} · ${v.title}`;
+    $('reel-meta').textContent = v.date || '';
+    $('reel-prev').disabled = i === 0;
+    $('reel-next').disabled = i === list.length - 1;
+    $('reel-issue').hidden = !issues().some(x => String(x.num) === String(v.num));
+    $('reel-share').href = 'https://wa.me/?text=' + encodeURIComponent(`הסרטון של גיליון ${v.num} של יהדות בשרון\n${location.href.split('#')[0]}#videos`);
+    const p = rv.play(); if (p && p.catch) p.catch(() => {});
+  }
+  function openReel(num) {
+    const list = videos();
+    if (!list.length) return;
+    const i = num == null ? 0 : Math.max(0, list.findIndex(v => String(v.num) === String(num)));
+    reelFocus = document.activeElement;
+    reel.hidden = false;
+    document.body.classList.add('no-scroll');
+    showReel(i);
+    $('reel-close').focus();
+  }
+  function closeReel() {
+    rv.pause(); rv.removeAttribute('src'); rv.load();
+    reel.hidden = true; document.body.classList.remove('no-scroll');
+    if (reelFocus) reelFocus.focus();
+  }
+  $('reel-close').addEventListener('click', closeReel);
+  $('reel-prev').addEventListener('click', () => showReel(reelIdx - 1));
+  $('reel-next').addEventListener('click', () => showReel(reelIdx + 1));
+  $('reel-issue').addEventListener('click', () => { const v = videos()[reelIdx]; closeReel(); if (v) openIssue(v.num, 1); });
+  reel.addEventListener('click', e => { if (e.target === reel) closeReel(); });
+  addEventListener('keydown', e => {
+    if (reel.hidden) return;
+    if (e.key === 'Escape') closeReel();
+    if (e.key === 'Tab') {
+      const f = [...reel.querySelectorAll('button:not([disabled]):not([hidden]), a[href], video')];
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+
   // ---------- לחיצות ----------
   document.addEventListener('click', e => {
     const latest = e.target.closest('[data-open-latest]');
     if (latest) { e.preventDefault(); const i = issues()[0]; if (i) openIssue(i.num, 1); return; }
+    const rl = e.target.closest('[data-reel]');
+    if (rl) { openReel(rl.dataset.reel); return; }
+    if (e.target.closest('[data-open-reel]')) { openReel(null); return; }
     const iss = e.target.closest('[data-issue]');
     if (iss) { openIssue(iss.dataset.issue, 1); return; }
     const art = e.target.closest('[data-article]');
