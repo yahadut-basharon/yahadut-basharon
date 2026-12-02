@@ -1,0 +1,317 @@
+// יהדות בשרון: כתבות, ארכיון גיליונות, מדפדף עמודים, והופעה עדינה בגלילה.
+(function () {
+  const P = window.PAPER || { categories: [], articles: [], issues: [] };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = u => (/^(https:\/\/|issues\/|assets\/|data:image\/)/.test(String(u || '')) ? u : '');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // התוכן הערוך מאזור הניהול גובר על התוכן ההתחלתי שב-data.js
+  function data(key) {
+    const S = window.LazySite;
+    const raw = S && S.current('data.' + key);
+    if (raw) { try { const v = JSON.parse(raw); if (Array.isArray(v)) return v; } catch { /* נשארים עם ההתחלתי */ } }
+    return P[key] || [];
+  }
+  const issues = () => data('issues').slice().sort((a, b) => b.num - a.num);
+  const articles = () => data('articles');
+  const coverOf = i => safeUrl(i.cover) || (i.folder ? `${i.folder}/cover.jpg` : '');
+
+  // ---------- פתיחה: ערימת השערים ----------
+  function renderHero() {
+    const list = issues().slice(0, 3);
+    const box = $('hero-covers');
+    if (!box || !list.length) return;
+    box.innerHTML = list.map((i, n) => `
+      <button class="cover cover--${n + 1}" type="button" data-issue="${i.num}" ${n ? 'tabindex="-1" aria-hidden="true"' : `aria-label="לדפדוף בגיליון ${i.num}"`}>
+        <img src="${esc(coverOf(i))}" alt="${n ? '' : `שער גיליון ${i.num}, ${esc(i.title)}`}" width="440" height="570" ${n ? 'loading="lazy"' : 'fetchpriority="high"'}>
+      </button>`).join('');
+    $('hero-issue-num').textContent = list[0].num;
+  }
+
+  // ---------- כתבות ----------
+  let cat = 'הכל';
+  function renderFilters() {
+    const cats = ['הכל', ...(data('categories').length ? data('categories') : P.categories)];
+    $('article-filters').innerHTML = cats.map(c =>
+      `<button class="chip-btn" type="button" role="tab" aria-selected="${c === cat}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+  }
+  function renderArticles() {
+    const all = articles();
+    const list = cat === 'הכל' ? all : all.filter(a => a.cat === cat);
+    const featured = cat === 'הכל' ? (list.find(a => a.featured) || list[0]) : null;
+    const ordered = featured ? [featured, ...list.filter(a => a !== featured)] : list;
+    $('article-empty').hidden = ordered.length > 0;
+    $('article-list').innerHTML = ordered.map(a => {
+      const img = safeUrl(a.img);
+      const where = a.issue ? `גיליון ${esc(a.issue)}${a.page ? ` · עמוד ${esc(a.page)}` : ''}` : esc(a.date || '');
+      return `<button class="card ${a === featured ? 'card--featured' : ''}" type="button" data-article="${esc(a.id)}">
+        <span class="card__img">${img ? `<img src="${esc(img)}" alt="" loading="lazy" width="1000" height="1290">` : ''}</span>
+        <span class="card__body">
+          <span class="cat-pill">${esc(a.cat)}</span>
+          <h3>${esc(a.title)}</h3>
+          <p>${esc(a.teaser)}</p>
+          <span class="card__foot"><span>${where}</span><span class="card__more">${a.body ? 'לכתבה המלאה ←' : 'לקריאה בעיתון ←'}</span></span>
+        </span>
+      </button>`;
+    }).join('');
+  }
+
+  // ---------- גיליונות ----------
+  let showAll = false;
+  function renderIssues() {
+    const all = issues();
+    const list = showAll ? all : all.slice(0, 8);
+    $('issue-list').innerHTML = list.map((i, n) => `
+      <button class="issue ${n === 0 ? 'issue--new' : ''}" type="button" data-issue="${i.num}" aria-label="גיליון ${i.num}, ${esc(i.title)}, ${esc(i.date)}">
+        ${n === 0 ? '<span class="issue__tag">הגיליון החדש</span>' : ''}
+        <span class="issue__cover">${coverOf(i) ? `<img src="${esc(coverOf(i))}" alt="" loading="lazy" width="440" height="570">` : ''}
+          <span class="issue__open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5c3-1.3 6.3-1.3 10 .8 3.7-2.1 7-2.1 10-.8V19c-3-1.3-6.3-1.3-10 .8-3.7-2.1-7-2.1-10-.8z"/><path d="M12 6.3v13.5"/></svg></span>
+        </span>
+        <span class="issue__num">${i.num}</span>
+        <span class="issue__title">${esc(i.title)}</span>
+        <span class="issue__date">${esc(i.date)}</span>
+      </button>`).join('');
+    const more = $('issues-more');
+    more.hidden = all.length <= 8;
+    more.textContent = showAll ? 'פחות גיליונות' : `לכל ${all.length} הגיליונות`;
+  }
+
+  function renderAll() { renderHero(); renderFilters(); renderArticles(); renderIssues(); }
+
+  // ---------- מדפדף ----------
+  const V = { issue: null, page: 1, spread: false, zoom: false, ar: 612 / 792, busy: false };
+  const viewer = $('viewer'), stage = $('viewer-stage'), book = $('book');
+  let lastFocus = null;
+
+  const src = n => `${V.issue.folder}/${String(n).padStart(2, '0')}.jpg`;
+  const total = () => V.issue.pages || 1;
+  // במצב כפול: עמוד 1 לבד (שער), ואז 2-3, 4-5... העמוד הזוגי מימין, כמו בעיתון עברי
+  const spreadOf = p => (p <= 1 ? [1] : (p % 2 === 0 ? [p, p + 1] : [p - 1, p]).filter(n => n <= total()));
+  const visible = () => (V.spread ? spreadOf(V.page) : [V.page]);
+
+  function size() {
+    const sw = stage.clientWidth - 24, sh = stage.clientHeight - 12;
+    if (V.zoom) {
+      const w = Math.min(Math.max(sw, 320) * (innerWidth < 720 ? 2 : 1), 1400);
+      return { w, h: w / V.ar };
+    }
+    const cols = V.spread ? 2 : 1;
+    let h = sh, w = h * V.ar;
+    if (w * cols > sw) { w = sw / cols; h = w / V.ar; }
+    return { w: Math.floor(w), h: Math.floor(h) };
+  }
+
+  function pageEl(n, side, s) {
+    const d = document.createElement('div');
+    d.className = 'page' + (side ? ' page--' + side : '');
+    d.style.width = s.w + 'px';
+    d.style.height = s.h + 'px';
+    const img = new Image();
+    img.src = src(n);
+    img.alt = `עמוד ${n}`;
+    img.decoding = 'async';
+    d.append(img);
+    return d;
+  }
+
+  function draw() {
+    V.spread = !V.zoom && stage.clientWidth >= 900;
+    const s = size();
+    const pages = visible();
+    book.replaceChildren(...pages.map((n, i) => pageEl(n, pages.length === 2 ? (i === 0 ? 'r' : 'l') : '', s)));
+    const label = pages.length === 2 ? `${pages[0]}-${pages[1]}` : `${pages[0]}`;
+    $('viewer-count').textContent = `${label} / ${total()}`;
+    $('viewer-range').max = total();
+    $('viewer-range').value = V.page;
+    const last = V.spread ? spreadOf(total())[0] : total();
+    $('viewer-prev').disabled = V.page <= 1;
+    $('viewer-next').disabled = visible()[0] >= last;
+    // טוענים מראש את העמודים הבאים
+    [1, 2, 3].forEach(k => { const n = pages[pages.length - 1] + k; if (n <= total()) new Image().src = src(n); });
+    history.replaceState(null, '', `#gilayon-${V.issue.num}-${V.page}`);
+  }
+
+  function go(dir) {
+    if (V.busy) return;
+    const cur = visible();
+    const target = dir > 0 ? cur[cur.length - 1] + 1 : cur[0] - 1;
+    if (target < 1 || target > total()) return;
+    const next = V.spread ? spreadOf(target) : [target];
+    if (reduce || V.zoom) { V.page = next[0]; draw(); return; }
+    V.busy = true;
+
+    if (V.spread && cur.length === 2 && next.length === 2) {
+      // דף שמתהפך סביב השדרה: קדימה, העמוד השמאלי עובר ימינה. אחורה, הימני עובר שמאלה.
+      const s = size();
+      const forward = dir > 0;
+      const leaf = document.createElement('div');
+      leaf.className = 'leaf';
+      leaf.style.width = s.w + 'px';
+      leaf.style.height = s.h + 'px';
+      leaf.style.left = forward ? '0px' : `calc(100% - ${s.w}px)`;
+      leaf.style.transformOrigin = forward ? 'right center' : 'left center';
+      const face = (n, back) => `<div class="leaf__face${back ? ' leaf__back' : ''}"><img src="${src(n)}" alt=""></div>`;
+      leaf.innerHTML = forward ? face(cur[1]) + face(next[0], true) : face(cur[0]) + face(next[1], true);
+      // מה שנחשף מתחת לדף המתהפך
+      const under = book.querySelector(forward ? '.page--l img' : '.page--r img');
+      if (under) under.src = src(forward ? next[1] : next[0]);
+      book.append(leaf);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        leaf.style.transform = `rotateY(${forward ? 180 : -180}deg)`;
+      }));
+      setTimeout(() => { V.page = next[0]; draw(); V.busy = false; }, 680);
+    } else {
+      // טלפון (ומעבר מהשער לכפולה): העמוד הבא נכנס משמאל, כמו בהחלקה של ספר עברי
+      book.classList.add(dir > 0 ? 'slide-out-r' : 'slide-out-l');
+      setTimeout(() => {
+        V.page = next[0];
+        book.classList.remove('slide-out-r', 'slide-out-l');
+        draw();
+        book.classList.add(dir > 0 ? 'slide-in-l' : 'slide-in-r');
+        setTimeout(() => book.classList.remove('slide-in-l', 'slide-in-r'), 340);
+        V.busy = false;
+      }, 300);
+    }
+  }
+
+  function openIssue(num, page) {
+    const issue = issues().find(i => String(i.num) === String(num));
+    if (!issue) return;
+    if (!issue.folder) {
+      // גיליון שנוסף מאזור הניהול בלי תמונות עמודים: פותחים את הקובץ
+      const pdf = safeUrl(issue.pdf);
+      if (pdf) window.open(pdf, '_blank', 'noopener');
+      return;
+    }
+    lastFocus = document.activeElement;
+    V.issue = issue;
+    V.page = Math.min(Math.max(1, Number(page) || 1), total());
+    V.zoom = false;
+    viewer.classList.remove('viewer--zoom');
+    $('viewer-zoom').setAttribute('aria-pressed', 'false');
+    $('viewer-title').textContent = `גיליון ${issue.num} · ${issue.title}`;
+    $('viewer-sub').textContent = `${issue.date} · ${total()} עמודים`;
+    const pdf = safeUrl(issue.pdf);
+    $('viewer-pdf').hidden = !pdf;
+    if (pdf) { $('viewer-pdf').href = pdf; $('viewer-pdf').setAttribute('download', `יהדות-בשרון-${issue.num}.pdf`); }
+    viewer.hidden = false;
+    document.body.classList.add('no-scroll');
+    // גודל העמוד לפי השער של הגיליון
+    const probe = new Image();
+    probe.onload = () => { V.ar = probe.naturalWidth / probe.naturalHeight; draw(); };
+    probe.src = src(1);
+    draw();
+    $('viewer-close').focus();
+  }
+
+  function closeViewer() {
+    viewer.hidden = true;
+    document.body.classList.remove('no-scroll');
+    history.replaceState(null, '', location.pathname + location.search);
+    if (lastFocus) lastFocus.focus();
+  }
+
+  $('viewer-prev').addEventListener('click', () => go(-1));
+  $('viewer-next').addEventListener('click', () => go(1));
+  $('viewer-close').addEventListener('click', closeViewer);
+  $('viewer-range').addEventListener('input', e => { V.page = Number(e.target.value); draw(); });
+  $('viewer-zoom').addEventListener('click', () => {
+    V.zoom = !V.zoom;
+    viewer.classList.toggle('viewer--zoom', V.zoom);
+    $('viewer-zoom').setAttribute('aria-pressed', String(V.zoom));
+    draw();
+    stage.scrollTo(0, 0);
+  });
+  book.addEventListener('click', e => {
+    if (V.zoom || V.busy) return;
+    // לחיצה על הצד השמאלי מקדמת, על הימני מחזירה
+    const r = book.getBoundingClientRect();
+    go(e.clientX < r.left + r.width / 2 ? 1 : -1);
+  });
+  addEventListener('keydown', e => {
+    if (viewer.hidden) return;
+    if (e.key === 'Escape') closeViewer();
+    if (e.key === 'ArrowLeft') go(1);
+    if (e.key === 'ArrowRight') go(-1);
+    if (e.key === 'Tab') {
+      // שומרים את המיקוד בתוך המדפדף
+      const f = [...viewer.querySelectorAll('button:not([disabled]), a[href]:not([hidden]), input')].filter(el => el.offsetParent);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+  // החלקה בטלפון: ימינה = העמוד הבא (כמו בספר עברי)
+  let sx = null, sy = null;
+  stage.addEventListener('touchstart', e => { if (V.zoom) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  stage.addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) go(dx > 0 ? 1 : -1);
+  });
+  let rt;
+  addEventListener('resize', () => { if (viewer.hidden) return; clearTimeout(rt); rt = setTimeout(draw, 120); });
+
+  // ---------- כתבה מלאה ----------
+  const reader = $('reader');
+  let readerArticle = null;
+  function openArticle(id) {
+    const a = articles().find(x => String(x.id) === String(id));
+    if (!a) return;
+    if (!a.body) { if (a.issue) openIssue(a.issue, a.page); return; }
+    lastFocus = document.activeElement;
+    readerArticle = a;
+    const img = safeUrl(a.img);
+    $('reader-img').hidden = !img;
+    if (img) $('reader-img').src = img;
+    $('reader-cat').textContent = a.cat;
+    $('reader-title').textContent = a.title;
+    $('reader-meta').textContent = [a.date, a.issue && `גיליון ${a.issue}`, a.page && `עמוד ${a.page}`].filter(Boolean).join(' · ');
+    $('reader-text').replaceChildren(...String(a.body).split(/\n+/).filter(Boolean).map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
+    $('reader-page').hidden = !a.issue;
+    $('reader-share').href = 'https://wa.me/?text=' + encodeURIComponent(`${a.title}\n${location.href.split('#')[0]}`);
+    reader.hidden = false;
+    document.body.classList.add('no-scroll');
+    $('reader-close').focus();
+  }
+  function closeReader() { reader.hidden = true; document.body.classList.remove('no-scroll'); if (lastFocus) lastFocus.focus(); }
+  $('reader-close').addEventListener('click', closeReader);
+  reader.addEventListener('click', e => { if (e.target === reader) closeReader(); });
+  addEventListener('keydown', e => { if (!reader.hidden && e.key === 'Escape') closeReader(); });
+  $('reader-page').addEventListener('click', () => { const a = readerArticle; closeReader(); if (a) openIssue(a.issue, a.page); });
+
+  // ---------- לחיצות ----------
+  document.addEventListener('click', e => {
+    const latest = e.target.closest('[data-open-latest]');
+    if (latest) { e.preventDefault(); const i = issues()[0]; if (i) openIssue(i.num, 1); return; }
+    const iss = e.target.closest('[data-issue]');
+    if (iss) { openIssue(iss.dataset.issue, 1); return; }
+    const art = e.target.closest('[data-article]');
+    if (art) { openArticle(art.dataset.article); return; }
+    const c = e.target.closest('[data-cat]');
+    if (c) { cat = c.dataset.cat; renderFilters(); renderArticles(); }
+  });
+  $('issues-more').addEventListener('click', () => { showAll = !showAll; renderIssues(); });
+
+  // מייל: הקישור מתעדכן לפי המייל שנערך באזור הניהול
+  function syncMail() {
+    const m = document.querySelector('[data-edit="contact.email"]');
+    document.querySelectorAll('[data-mail]').forEach(a => { a.href = 'mailto:' + (m ? m.textContent.trim() : ''); });
+  }
+
+  // ---------- הופעה בגלילה ----------
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }) : null;
+  document.querySelectorAll('.rv').forEach(el => (io ? io.observe(el) : el.classList.add('in')));
+
+  // ---------- הפעלה ----------
+  renderAll();
+  syncMail();
+  addEventListener('paper:data', () => { renderAll(); syncMail(); });
+  addEventListener('lazy:applied', syncMail);
+  const m = location.hash.match(/^#gilayon-(\d+)(?:-(\d+))?$/);
+  if (m) openIssue(m[1], m[2]);
+})();
