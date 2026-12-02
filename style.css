@@ -126,6 +126,13 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .nav__links a { padding: 6px 0; }
 .nav__links a:hover { color: var(--accent-d); }
 .nav__actions { display: flex; align-items: center; gap: 8px; }
+.nav__ad { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 800; white-space: nowrap; color: #fff; background: var(--ink); transition: background-color .2s, transform .2s; }
+.nav__ad:hover { background: var(--accent-d); transform: translateY(-1px); }
+.nav__ad svg { width: 18px; height: 18px; flex: none; color: var(--yellow); }
+.nav__ad:hover svg { color: #fff; }
+.nav__ad b { font-weight: 900; direction: ltr; unicode-bidi: isolate; }
+@media (min-width: 1000px) and (max-width: 1239px) { .nav__ad b { display: none; } }
+@media (max-width: 719px) { .nav__ad { padding: 8px 12px; font-size: 14px; } .nav__ad b { display: none; } }
 .nav__wa { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #fff; background: var(--wa); }
 .nav__wa svg { width: 22px; height: 22px; }
 
