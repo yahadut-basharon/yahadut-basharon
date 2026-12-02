@@ -174,10 +174,10 @@
     if (new URLSearchParams(location.search).has('admin')) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=8';
+      css.href = 'admin/admin.css?v=9';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=8';
+      js.src = 'admin/admin.js?v=9';
       document.body.append(js);
     }
   }

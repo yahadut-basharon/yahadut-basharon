@@ -57,7 +57,7 @@
           <span class="cat-pill">${esc(a.cat)}</span>
           <h3>${esc(a.title)}</h3>
           <p>${esc(a.teaser)}</p>
-          <span class="card__foot"><span>${where}</span><span class="card__more">${a.body ? 'לכתבה המלאה ←' : 'לקריאה בעיתון ←'}</span></span>
+          <span class="card__foot"><span>${where}</span><span class="card__more">${a.body ? 'לכתבה המלאה ←' : 'לקריאת הכתבה ←'}</span></span>
         </span>
       </button>`;
     }).join('');
@@ -266,7 +266,10 @@
   function openArticle(id) {
     const a = articles().find(x => String(x.id) === String(id));
     if (!a) return;
-    const clip = safeUrl(a.clip);
+    // תמונת הכתבה. אם אין, העמוד שלה מהגיליון (עמוד אחד בלבד, בלי המדפדף)
+    const iss = a.issue && issues().find(i => String(i.num) === String(a.issue));
+    const pageImg = iss && iss.folder && a.page ? `${iss.folder}/${String(a.page).padStart(2, '0')}.jpg` : '';
+    const clip = safeUrl(a.clip) || (String(a.img || '').startsWith('articles/') ? a.img : '') || pageImg;
     if (!a.body && !clip) { if (a.issue) openIssue(a.issue, a.page); return; }
     lastFocus = document.activeElement;
     readerArticle = a;
