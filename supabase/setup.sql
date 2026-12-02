@@ -81,3 +81,11 @@ create policy "admin uploads images" on storage.objects
 drop policy if exists "admin replaces images" on storage.objects;
 create policy "admin replaces images" on storage.objects
   for update to authenticated using (bucket_id = 'site' and public.is_admin());
+
+-- הרשאות גישה לטבלאות (בפרויקטים חדשים הן לא ניתנות אוטומטית)
+grant usage on schema public to anon, authenticated;
+grant select on public.site_content to anon, authenticated;
+grant insert, update, delete on public.site_content to authenticated;
+grant insert on public.leads to anon, authenticated;
+grant select, update, delete on public.leads to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
