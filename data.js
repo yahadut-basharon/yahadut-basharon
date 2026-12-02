@@ -121,3 +121,21 @@ window.PAPER = {
     { num: 710, title: 'פרשת דברים', date: '16.7.2026', pages: 34 }
   ].map(i => ({ ...i, folder: 'issues/' + i.num, pdf: 'issues/' + i.num + '.pdf' }))
 };
+
+// מחברים את הכתבות ששמורות מאזור הניהול עם הכתבות שבקובץ הזה:
+// כתבה חדשה מהקובץ נוספת (אלא אם נמחקה בניהול), ותמונת עמוד מהעיתון מוחלפת בתמונת הכתבה.
+window.PAPER.mergeArticles = function (list, deleted) {
+  const P = window.PAPER;
+  const ren = P.renamedCats || {};
+  const gone = new Set(deleted || []);
+  const base = Object.fromEntries(P.articles.map(a => [a.id, a]));
+  const have = new Set(list.map(a => a.id));
+  const fixed = list.map(a => {
+    const d = base[a.id];
+    let x = ren[a.cat] ? { ...a, cat: ren[a.cat] } : a;
+    if (d && d.clip && !x.clip && (!x.img || String(x.img).startsWith('issues/'))) x = { ...x, img: d.img, clip: d.clip };
+    return x;
+  });
+  const added = P.articles.filter(a => !have.has(a.id) && !gone.has(a.id));
+  return [...added, ...fixed];
+};

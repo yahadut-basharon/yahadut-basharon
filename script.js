@@ -12,8 +12,12 @@
     const raw = S && S.current('data.' + key);
     let list = P[key] || [];
     if (raw) { try { const v = JSON.parse(raw); if (Array.isArray(v)) list = v; } catch { /* נשארים עם ההתחלתי */ } }
-    const ren = P.renamedCats || {};
-    return key === 'articles' ? list.map(x => (ren[x.cat] ? { ...x, cat: ren[x.cat] } : x)) : list;
+    if (key === 'articles' && raw && P.mergeArticles) {
+      let gone = [];
+      try { gone = JSON.parse(S.current('data.articles_deleted') || '[]'); } catch { gone = []; }
+      return P.mergeArticles(list, gone);
+    }
+    return list;
   }
   const issues = () => data('issues').slice().sort((a, b) => b.num - a.num);
   const articles = () => data('articles');
