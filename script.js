@@ -269,7 +269,9 @@
     // תמונת הכתבה. אם אין, העמוד שלה מהגיליון (עמוד אחד בלבד, בלי המדפדף)
     const iss = a.issue && issues().find(i => String(i.num) === String(a.issue));
     const pageImg = iss && iss.folder && a.page ? `${iss.folder}/${String(a.page).padStart(2, '0')}.jpg` : '';
-    const clip = safeUrl(a.clip) || (String(a.img || '').startsWith('articles/') ? a.img : '') || pageImg;
+    // כל תמונה שאינה עמוד מהגיליון (כולל תמונה שהועלתה באזור הניהול) נחשבת לתמונת הכתבה
+    const own = safeUrl(a.img) && !String(a.img).startsWith('issues/') ? a.img : '';
+    const clip = safeUrl(a.clip) || own || pageImg;
     if (!a.body && !clip) { if (a.issue) openIssue(a.issue, a.page); return; }
     lastFocus = document.activeElement;
     readerArticle = a;
