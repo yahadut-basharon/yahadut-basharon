@@ -368,7 +368,7 @@
   const writeList = (key, list) => markDirty(key, JSON.stringify(list));
   const field = (label, html, hint) => `<label class="adm-field"><span>${label}</span>${html}${hint ? `<small class="adm-hint">${hint}</small>` : ''}</label>`;
   const today = () => new Date().toLocaleDateString('he-IL').replace(/\//g, '.');
-  const okImg = u => /^(https:\/\/|data:image\/|issues\/|assets\/)/.test(String(u || ''));
+  const okImg = u => /^(https:\/\/|data:image\/|issues\/|assets\/|articles\/)/.test(String(u || ''));
 
   async function pickImage(input) {
     const file = input.files && input.files[0];
@@ -441,6 +441,8 @@
           issue: Number(f.issue.value) || '', page: Number(f.page.value) || '', date: f.date.value.trim(), img, featured: f.featured.checked
         };
         if (!item.body) delete item.body;
+        // תמונה שהועלתה (ולא עמוד מהגיליון) נפתחת בגדול כשלוחצים על הכתבה
+        if (img && !String(img).startsWith('issues/')) item.clip = img; else delete item.clip;
         let next = editing === 'new' ? [item, ...list] : list.map(x => (x.id === a.id ? item : x));
         if (item.featured) next = next.map(x => (x.id === item.id ? x : { ...x, featured: false }));
         writeList('data.articles', next);

@@ -467,6 +467,10 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .reader__box { position: relative; width: min(760px, 100%); max-height: calc(100dvh - 32px); overflow: auto; border-radius: 28px; background: #fff; box-shadow: var(--shadow-card); }
 .reader__close { position: absolute; top: 14px; left: 14px; z-index: 2; box-shadow: var(--shadow-pop); }
 .reader__img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; background: var(--surface-2); }
+.reader--clip .reader__box { width: min(1000px, 100%); }
+.reader--clip .reader__img { aspect-ratio: auto; height: auto; object-fit: contain; border-bottom: 1px solid var(--line, #eee); }
+.reader--clip .reader__img { cursor: zoom-in; }
+.reader--clip .reader__body { padding-top: 20px; }
 .reader__body { display: grid; gap: 12px; padding: 26px clamp(20px, 4vw, 40px) 34px; }
 .reader__body h2 { font-size: clamp(28px, 4vw, 40px); }
 .reader__meta { font-size: 15px; font-weight: 700; color: var(--muted); }

@@ -3,7 +3,7 @@
   const P = window.PAPER || { categories: [], articles: [], issues: [] };
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const safeUrl = u => (/^(https:\/\/|issues\/|assets\/|data:image\/)/.test(String(u || '')) ? u : '');
+  const safeUrl = u => (/^(https:\/\/|issues\/|assets\/|articles\/|data:image\/)/.test(String(u || '')) ? u : '');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // התוכן הערוך מאזור הניהול גובר על התוכן ההתחלתי שב-data.js
@@ -262,16 +262,18 @@
   function openArticle(id) {
     const a = articles().find(x => String(x.id) === String(id));
     if (!a) return;
-    if (!a.body) { if (a.issue) openIssue(a.issue, a.page); return; }
+    const clip = safeUrl(a.clip);
+    if (!a.body && !clip) { if (a.issue) openIssue(a.issue, a.page); return; }
     lastFocus = document.activeElement;
     readerArticle = a;
-    const img = safeUrl(a.img);
+    const img = clip || safeUrl(a.img);
+    reader.classList.toggle('reader--clip', Boolean(clip));
     $('reader-img').hidden = !img;
-    if (img) $('reader-img').src = img;
+    if (img) { $('reader-img').src = img; $('reader-img').alt = clip ? a.title : ''; }
     $('reader-cat').textContent = a.cat;
     $('reader-title').textContent = a.title;
     $('reader-meta').textContent = [a.date, a.issue && `גיליון ${a.issue}`, a.page && `עמוד ${a.page}`].filter(Boolean).join(' · ');
-    $('reader-text').replaceChildren(...String(a.body).split(/\n+/).filter(Boolean).map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
+    $('reader-text').replaceChildren(...String(a.body || '').split(/\n+/).filter(Boolean).map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
     $('reader-page').hidden = !a.issue;
     $('reader-share').href = 'https://wa.me/?text=' + encodeURIComponent(`${a.title}\n${location.href.split('#')[0]}`);
     reader.hidden = false;
@@ -280,6 +282,8 @@
   }
   function closeReader() { reader.hidden = true; document.body.classList.remove('no-scroll'); if (lastFocus) lastFocus.focus(); }
   $('reader-close').addEventListener('click', closeReader);
+  // תמונת כתבה: לחיצה פותחת אותה בגודל מלא, כדי להגדיל בנוחות
+  $('reader-img').addEventListener('click', () => { if (reader.classList.contains('reader--clip')) window.open($('reader-img').src, '_blank', 'noopener'); });
   reader.addEventListener('click', e => { if (e.target === reader) closeReader(); });
   addEventListener('keydown', e => { if (!reader.hidden && e.key === 'Escape') closeReader(); });
   $('reader-page').addEventListener('click', () => { const a = readerArticle; closeReader(); if (a) openIssue(a.issue, a.page); });
