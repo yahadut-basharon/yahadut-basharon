@@ -127,6 +127,27 @@
       body: JSON.stringify(lead)
     });
     if (!res.ok) throw new Error('lead ' + res.status);
+    notifyLead(lead);
+  }
+
+  // התראה במייל לבעל האתר. אם היא נכשלת, הפנייה כבר שמורה, אז לא מציגים שגיאה.
+  function notifyLead(lead) {
+    if (!/^[a-z0-9]{16,64}$/i.test(CFG.notifyKey || '')) return;
+    const body = {
+      _subject: 'פנייה חדשה מהאתר: ' + lead.name,
+      _template: 'table',
+      _captcha: 'false',
+      'שם': lead.name,
+      'טלפון': lead.phone,
+      'מה מעניין': lead.service || '-',
+      'הודעה': lead.message || '-'
+    };
+    fetch('https://formsubmit.co/ajax/' + CFG.notifyKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      keepalive: true
+    }).catch(() => {});
   }
 
   // ---------- טופס הפניות ----------
@@ -176,10 +197,10 @@
     if (new URLSearchParams(location.search).has('admin') || fromEmail) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=20';
+      css.href = 'admin/admin.css?v=21';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=20';
+      js.src = 'admin/admin.js?v=21';
       document.body.append(js);
     }
   }
