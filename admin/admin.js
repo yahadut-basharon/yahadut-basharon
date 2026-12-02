@@ -186,7 +186,10 @@
         email,
         options: { shouldCreateUser: false, emailRedirectTo: location.href.split('#')[0] }
       });
-      out.textContent = error
+      const limited = error && (error.status === 429 || /rate limit/i.test(error.message || ''));
+      out.textContent = limited
+        ? 'כבר נשלחו כמה קישורים בשעה האחרונה. בדקו את הקישור האחרון במייל (גם בספאם), או נסו שוב בעוד שעה.'
+        : error
         ? 'המייל הזה לא רשום כמנהל של האתר.'
         : 'שלחנו לך קישור. פתחו את המייל ולחצו עליו, והכניסה תתבצע כאן.';
     });
