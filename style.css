@@ -341,6 +341,11 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .ad__card b { font-family: var(--font-head); font-weight: 900; font-size: clamp(30px, 3.6vw, 44px); line-height: 1; color: var(--yellow); }
 .ad__card:nth-child(1) { transform: rotate(-3deg) translateY(10px); }
 .ad__card:nth-child(3) { transform: rotate(3deg) translateY(10px); }
+.ad__card--link { text-decoration: none; cursor: pointer; outline: 3px solid transparent; outline-offset: 3px; transition: transform .25s ease, box-shadow .25s ease; }
+.ad__card--link:hover { transform: rotate(1deg) translateY(4px); box-shadow: 0 18px 40px rgba(242, 103, 34, .35); }
+.ad__card--link:focus-visible { outline-color: var(--yellow); }
+.ad__more { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-style: normal; font-size: 14px; font-weight: 800; color: var(--yellow); border-bottom: 2px solid currentColor; align-self: flex-start; }
+.ad__more::after { content: "←"; }
 .ad__card--hot { color: var(--ink); background: linear-gradient(135deg, var(--yellow-l), var(--yellow)); }
 .ad__card--hot b { color: var(--ink); }
 
@@ -522,6 +527,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
   .ad__cards { gap: 10px; }
   .ad__card { min-height: 130px; padding: 16px 12px; font-size: 13px; transform: none !important; border-radius: 22px; }
   .ad__card b { font-size: 26px; }
+  .ad__more { font-size: 13px; }
   .cta__actions .btn { width: 100%; }
   .lead { padding: 24px 20px; }
   .viewer__range { display: none; }
