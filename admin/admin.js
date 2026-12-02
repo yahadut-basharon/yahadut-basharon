@@ -360,7 +360,10 @@
   const P = window.PAPER || { categories: [], articles: [], issues: [] };
   function readList(key) {
     const raw = key in dirty ? (dirty[key] ?? S.defaults[key]) : S.current(key);
-    try { const v = JSON.parse(raw); return Array.isArray(v) ? v : []; } catch { return []; }
+    let v = [];
+    try { v = JSON.parse(raw); if (!Array.isArray(v)) v = []; } catch { v = []; }
+    const ren = P.renamedCats || {};
+    return key === 'data.articles' ? v.map(x => (ren[x.cat] ? { ...x, cat: ren[x.cat] } : x)) : v;
   }
   const writeList = (key, list) => markDirty(key, JSON.stringify(list));
   const field = (label, html, hint) => `<label class="adm-field"><span>${label}</span>${html}${hint ? `<small class="adm-hint">${hint}</small>` : ''}</label>`;

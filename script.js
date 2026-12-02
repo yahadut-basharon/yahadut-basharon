@@ -10,8 +10,10 @@
   function data(key) {
     const S = window.LazySite;
     const raw = S && S.current('data.' + key);
-    if (raw) { try { const v = JSON.parse(raw); if (Array.isArray(v)) return v; } catch { /* נשארים עם ההתחלתי */ } }
-    return P[key] || [];
+    let list = P[key] || [];
+    if (raw) { try { const v = JSON.parse(raw); if (Array.isArray(v)) list = v; } catch { /* נשארים עם ההתחלתי */ } }
+    const ren = P.renamedCats || {};
+    return key === 'articles' ? list.map(x => (ren[x.cat] ? { ...x, cat: ren[x.cat] } : x)) : list;
   }
   const issues = () => data('issues').slice().sort((a, b) => b.num - a.num);
   const articles = () => data('articles');
