@@ -198,6 +198,7 @@
     { id: 'articles', label: 'כתבות' },
     { id: 'issues', label: 'גיליונות' },
     { id: 'videos', label: 'סרטונים' },
+    { id: 'clients', label: 'לקוחות' },
     { id: 'texts', label: 'טקסטים' },
     { id: 'images', label: 'לוגו ותמונות' },
     { id: 'settings', label: 'פרטי קשר וצבעים' }
@@ -253,7 +254,7 @@
     root.querySelectorAll('.adm-tab').forEach(b => b.classList.toggle('adm-tab--on', b.dataset.tab === id));
     const main = root.querySelector('.adm-main');
     main.onclick = main.onchange = main.oninput = null;
-    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, videos: viewVideos, texts: viewTexts, images: viewImages, settings: viewSettings })[id](main);
+    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, videos: viewVideos, clients: viewClients, texts: viewTexts, images: viewImages, settings: viewSettings })[id](main);
   }
 
   function markDirty(key, value) {
@@ -542,6 +543,55 @@
       if (pdf && !/^https:\/\//.test(pdf)) { toast('הקישור לקובץ צריך להתחיל ב-https://', true); return; }
       writeList('data.issues', [{ num, title: f.title.value.trim(), date: f.date.value.trim(), pdf, cover }, ...list]);
       viewIssues(main); toast('הגיליון נוסף. לחצו "שמירה" כדי לפרסם.');
+    };
+  }
+
+  // ---------- לקוחות ----------
+  function viewClients(main) {
+    const list = readList('data.clients');
+    main.innerHTML = `
+      <div class="adm-head"><div><h2>הלקוחות שלנו</h2><p>${list.length} לוגואים באתר. אפשר לשנות את הסדר בחצים, להוסיף ולהסיר.</p></div></div>
+      <form class="adm-card adm-group adm-group--flat" data-cl-form>
+        <h3>הוספת לוגו</h3>
+        <div class="adm-row">
+          ${field('שם העסק', `<input name="name" required placeholder="למשל: מאפיית השכונה">`)}
+        </div>
+        <div class="adm-image__actions">
+          <label class="adm-btn adm-btn--ghost-dark adm-btn--sm">בחירת לוגו<input type="file" accept="image/*" data-cl-file hidden></label>
+          <span class="adm-hint" data-cl-status>עדיף לוגו על רקע שקוף או לבן.</span>
+        </div>
+        <button class="adm-btn adm-btn--yellow" type="submit">הוספת הלוגו</button>
+      </form>
+      <div class="adm-leads">${list.map((c, n) => `
+        <article class="adm-card adm-item">
+          ${okImg(c.logo) ? `<img src="${esc(c.logo)}" alt="" style="object-fit:contain;background:#fff">` : '<span class="adm-item__noimg"></span>'}
+          <div class="adm-item__text"><b>${esc(c.name || 'ללא שם')}</b></div>
+          <div class="adm-item__act">
+            <button class="adm-link" data-cl-up="${n}" ${n === 0 ? 'disabled' : ''} aria-label="להזיז למעלה">↑</button>
+            <button class="adm-link" data-cl-down="${n}" ${n === list.length - 1 ? 'disabled' : ''} aria-label="להזיז למטה">↓</button>
+            <button class="adm-link adm-link--danger" data-cl-del="${n}">הסרה</button>
+          </div>
+        </article>`).join('')}</div>`;
+    const form = main.querySelector('[data-cl-form]');
+    let logo = '';
+    main.onchange = async e => {
+      if (e.target.matches('[data-cl-file]')) { const url = await pickImage(e.target); if (url) { logo = url; main.querySelector('[data-cl-status]').textContent = 'הלוגו מוכן'; } }
+    };
+    main.onclick = e => {
+      const up = e.target.closest('[data-cl-up]'), down = e.target.closest('[data-cl-down]'), del = e.target.closest('[data-cl-del]');
+      const move = (i, j) => { const next = list.slice(); [next[i], next[j]] = [next[j], next[i]]; writeList('data.clients', next); viewClients(main); };
+      if (up) move(Number(up.dataset.clUp), Number(up.dataset.clUp) - 1);
+      if (down) move(Number(down.dataset.clDown), Number(down.dataset.clDown) + 1);
+      if (del && confirm('להסיר את הלוגו מהאתר?')) {
+        writeList('data.clients', list.filter((_, i) => i !== Number(del.dataset.clDel)));
+        viewClients(main); toast('הוסר. לחצו "שמירה" כדי לאשר.');
+      }
+    };
+    form.onsubmit = e => {
+      e.preventDefault();
+      if (!logo) { toast('צריך לבחור קובץ לוגו', true); return; }
+      writeList('data.clients', [...list, { name: form.elements.name.value.trim(), logo }]);
+      viewClients(main); toast('הלוגו נוסף. לחצו "שמירה" כדי לפרסם.');
     };
   }
 

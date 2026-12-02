@@ -107,7 +107,7 @@
     more.textContent = showAll ? 'פחות גיליונות' : `לכל ${all.length} הגיליונות`;
   }
 
-  function renderAll() { renderHero(); renderFilters(); renderArticles(); renderIssues(); renderReels(); }
+  function renderAll() { renderHero(); renderFilters(); renderArticles(); renderIssues(); renderReels(); renderClients(); }
 
   // ---------- מדפדף ----------
   const V = { issue: null, page: 1, spread: false, zoom: false, ar: 612 / 792, busy: false };
@@ -320,6 +320,15 @@
   reader.addEventListener('click', e => { if (e.target === reader) closeReader(); });
   addEventListener('keydown', e => { if (!reader.hidden && e.key === 'Escape') closeReader(); });
   $('reader-page').addEventListener('click', () => { const a = readerArticle; closeReader(); if (a) openIssue(a.issue, a.page); });
+
+  // ---------- הלקוחות שלנו ----------
+  function renderClients() {
+    const list = data('clients').filter(c => safeUrl(c.logo));
+    const sec = $('clients');
+    if (sec) sec.hidden = !list.length;
+    if (!$('client-list')) return;
+    $('client-list').innerHTML = list.map(c => `<li class="client"><img src="${esc(c.logo)}" alt="${esc(c.name || '')}" loading="lazy"></li>`).join('');
+  }
 
   // ---------- סרטונים ----------
   const videos = () => data('videos').filter(v => safeUrl(v.src)).slice().sort((a, b) => b.num - a.num);

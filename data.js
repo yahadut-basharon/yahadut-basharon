@@ -98,6 +98,27 @@ window.PAPER = {
     }
   ],
 
+  // הלקוחות שלנו: לוגואים של מפרסמים בעיתון
+  clients: [
+    { name: "זיו אור נתניה", logo: 'assets/clients/01.png' },
+    { name: "אילה", logo: 'assets/clients/02.png' },
+    { name: "בנה דוד", logo: 'assets/clients/03.png' },
+    { name: "24/6 פתוח", logo: 'assets/clients/04.png' },
+    { name: "יראנו ניסים", logo: 'assets/clients/05.png' },
+    { name: "תהילים ונהנים", logo: 'assets/clients/06.png' },
+    { name: "שלומקה", logo: 'assets/clients/07.png' },
+    { name: "מוסדות אור יצחק", logo: 'assets/clients/08.png' },
+    { name: "רגעים", logo: 'assets/clients/09.png' },
+    { name: "Rebecca", logo: 'assets/clients/10.png' },
+    { name: "NEST", logo: 'assets/clients/11.png' },
+    { name: "Ilanit Dery", logo: 'assets/clients/12.png' },
+    { name: "Medi Terre", logo: 'assets/clients/13.png' },
+    { name: "Island", logo: 'assets/clients/14.png' },
+    { name: "Luna", logo: 'assets/clients/15.png' },
+    { name: "R", logo: 'assets/clients/16.png' },
+    { name: "Play", logo: 'assets/clients/17.png' }
+  ],
+
   // סרטונים: סרטון קצר על כל גיליון. src = קובץ הסרטון, poster = תמונת השער שלו.
   videos: [
     { num: 728, title: 'פרשת וישלח', date: '26.11.2026' },
