@@ -785,8 +785,11 @@
     root.innerHTML = '<div class="adm-login"><p class="adm-empty">לא הצלחנו להתחבר. בדקו את החיבור לאינטרנט ונסו שוב.</p></div>';
     return;
   }
+  const linkError = /error_description=/.test(location.hash);
   const { data } = await sb.auth.getSession();
-  if (data.session) renderApp(); else renderLogin();
+  if (data.session) renderApp();
+  else renderLogin(linkError ? 'הקישור מהמייל כבר לא בתוקף. בקשו כאן קישור חדש, והשתמשו רק בקישור האחרון שהגיע.' : '');
+  if (/(access_token|error_description)=/.test(location.hash)) history.replaceState(null, '', location.pathname + '?admin');
   sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_IN' && session && !root.querySelector('.adm-top')) renderApp();
   });

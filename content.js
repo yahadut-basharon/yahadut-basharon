@@ -171,13 +171,15 @@
     apply(state);
     setupForm();
 
-    if (new URLSearchParams(location.search).has('admin')) {
+    // אזור הניהול נפתח גם כשחוזרים מקישור הכניסה שבמייל
+    const fromEmail = /(access_token|error_description)=/.test(location.hash);
+    if (new URLSearchParams(location.search).has('admin') || fromEmail) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=19';
+      css.href = 'admin/admin.css?v=20';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=19';
+      js.src = 'admin/admin.js?v=20';
       document.body.append(js);
     }
   }
