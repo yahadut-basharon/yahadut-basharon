@@ -12,6 +12,11 @@
     const raw = S && S.current('data.' + key);
     let list = P[key] || [];
     if (raw) { try { const v = JSON.parse(raw); if (Array.isArray(v)) list = v; } catch { /* נשארים עם ההתחלתי */ } }
+    if (key === 'issues' && raw && P.mergeIssues) {
+      let gone = [];
+      try { gone = JSON.parse(S.current('data.issues_deleted') || '[]'); } catch { gone = []; }
+      return P.mergeIssues(list, gone);
+    }
     if (key === 'articles' && raw && P.mergeArticles) {
       let gone = [];
       try { gone = JSON.parse(S.current('data.articles_deleted') || '[]'); } catch { gone = []; }
@@ -65,12 +70,30 @@
 
   // ---------- גיליונות ----------
   let showAll = false;
+  // ארכיון: חיפוש לפי מספר או פרשה, וסינון לפי שנה
+  let issYear = '';
+  let issQuery = '';
+  const yearOf = i => (String(i.date || '').match(/(\d{4})\s*$/) || [])[1] || '';
+  function renderYears() {
+    const box = $('issue-years');
+    if (!box) return;
+    const years = [...new Set(issues().map(yearOf).filter(Boolean))].sort((a, b) => b - a);
+    box.hidden = years.length < 2;
+    box.innerHTML = ['', ...years].map(y =>
+      `<button class="chip-btn chip-btn--dark" type="button" data-year="${y}" aria-pressed="${y === issYear}">${y || 'כל השנים'}</button>`).join('');
+  }
   function renderIssues() {
-    const all = issues();
-    const list = showAll ? all : all.slice(0, 8);
+    renderYears();
+    const q = issQuery.trim().replace(/["׳'״]/g, '');
+    const all = issues().filter(i => (!issYear || yearOf(i) === issYear)
+      && (!q || String(i.num).includes(q) || String(i.title || '').replace(/["׳'״]/g, '').includes(q)));
+    const filtered = Boolean(issYear || q);
+    const list = showAll || filtered ? all : all.slice(0, 8);
+    const empty = $('issue-empty');
+    if (empty) empty.hidden = all.length > 0;
     $('issue-list').innerHTML = list.map((i, n) => `
-      <button class="issue ${n === 0 ? 'issue--new' : ''}" type="button" data-issue="${i.num}" aria-label="גיליון ${i.num}, ${esc(i.title)}, ${esc(i.date)}">
-        ${n === 0 ? '<span class="issue__tag">הגיליון החדש</span>' : ''}
+      <button class="issue ${n === 0 && !filtered ? 'issue--new' : ''}" type="button" data-issue="${i.num}" aria-label="גיליון ${i.num}, ${esc(i.title)}, ${esc(i.date)}">
+        ${n === 0 && !filtered ? '<span class="issue__tag">הגיליון החדש</span>' : ''}
         <span class="issue__cover">${coverOf(i) ? `<img src="${esc(coverOf(i))}" alt="" loading="lazy" width="440" height="570">` : ''}
           <span class="issue__open" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5c3-1.3 6.3-1.3 10 .8 3.7-2.1 7-2.1 10-.8V19c-3-1.3-6.3-1.3-10 .8-3.7-2.1-7-2.1-10-.8z"/><path d="M12 6.3v13.5"/></svg></span>
         </span>
@@ -79,7 +102,7 @@
         <span class="issue__date">${esc(i.date)}</span>
       </button>`).join('');
     const more = $('issues-more');
-    more.hidden = all.length <= 8;
+    more.hidden = filtered || all.length <= 8;
     more.textContent = showAll ? 'פחות גיליונות' : `לכל ${all.length} הגיליונות`;
   }
 
@@ -382,6 +405,8 @@
     if (c) { cat = c.dataset.cat; renderFilters(); renderArticles(); }
   });
   $('issues-more').addEventListener('click', () => { showAll = !showAll; renderIssues(); });
+  $('issue-years').addEventListener('click', e => { const b = e.target.closest('[data-year]'); if (b) { issYear = b.dataset.year; renderIssues(); } });
+  $('issue-search').addEventListener('input', e => { issQuery = e.target.value; renderIssues(); });
 
   // מייל: הקישור מתעדכן לפי המייל שנערך באזור הניהול
   function syncMail() {

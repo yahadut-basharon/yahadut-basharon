@@ -130,7 +130,48 @@ window.PAPER = {
     { num: 713, title: 'פרשת ראה', date: '6.8.2026', pages: 48 },
     { num: 712, title: 'פרשת עקב', date: '30.7.2026', pages: 34 },
     { num: 711, title: 'פרשת ואתחנן', date: '22.7.2026', pages: 35 },
-    { num: 710, title: 'פרשת דברים', date: '16.7.2026', pages: 34 }
+    { num: 710, title: 'פרשת דברים', date: '16.7.2026', pages: 34 },
+    { num: 709, title: 'פרשת מטות מסעי', date: '9.7.2026', pages: 48 },
+    { num: 708, title: 'פרשת פנחס', date: '2.7.2026', pages: 49 },
+    { num: 707, title: 'פרשת בלק', date: '24.6.2026', pages: 32 },
+    { num: 706, title: 'פרשת חוקת', date: '18.6.2026', pages: 32 },
+    { num: 705, title: 'פרשת קרח', date: '11.6.2026', pages: 32 },
+    { num: 704, title: 'פרשת שלח', date: '4.6.2026', pages: 32 },
+    { num: 703, title: 'פרשת בהעלותך', date: '28.5.2026', pages: 33 },
+    { num: 702, title: 'גליון חג השבועות', date: '20.5.2026', pages: 32 },
+    { num: 701, title: 'פרשת במדבר', date: '14.5.2026', pages: 32 },
+    { num: 700, title: 'פרשת בהר בחוקותי', date: '7.5.2026', pages: 34 },
+    { num: 699, title: 'פרשת אמור', date: '30.4.2026', pages: 49 },
+    { num: 698, title: 'פרשת אחרי מות קדושים', date: '23.4.2026', pages: 32 },
+    { num: 697, title: 'פרשת תזריע מצורע', date: '16.4.2026', pages: 32 },
+    { num: 696, title: 'גליון חג הפסח', date: '31.3.2026', pages: 32 },
+    { num: 695, title: 'פרשת צו', date: '26.3.2026', pages: 34 },
+    { num: 694, title: 'פרשת ויקרא', date: '19.3.2026', pages: 49 },
+    { num: 693, title: 'פרשת ויקהל פקודי', date: '12.3.2026', pages: 34 },
+    { num: 691, title: 'פרשת תצווה · גליון חג הפורים', date: '26.2.2026', pages: 41 },
+    { num: 690, title: 'פרשת תרומה', date: '19.2.2026', pages: 34 },
+    { num: 689, title: 'פרשת משפטים', date: '12.2.2026', pages: 32 },
+    { num: 688, title: 'פרשת יתרו', date: '5.2.2026', pages: 33 },
+    { num: 687, title: 'פרשת בשלח', date: '29.1.2026', pages: 33 },
+    { num: 686, title: 'פרשת בא', date: '22.1.2026', pages: 48 },
+    { num: 685, title: 'פרשת וארא', date: '15.1.2026', pages: 49 },
+    { num: 684, title: 'פרשת שמות', date: '8.1.2026', pages: 42 },
+    { num: 683, title: 'פרשת ויחי', date: '31.12.2025', pages: 33 },
+    { num: 682, title: 'פרשת ויגש', date: '25.12.2025', pages: 34 },
+    { num: 681, title: 'פרשת מיקץ', date: '18.12.2025', pages: 32 },
+    { num: 680, title: 'פרשת וישב', date: '11.12.2025', pages: 48 },
+    { num: 679, title: 'פרשת וישלח', date: '4.12.2025', pages: 48 },
+    { num: 678, title: 'פרשת ויצא', date: '27.11.2025', pages: 48 },
+    { num: 677, title: 'פרשת תולדות', date: '20.11.2025', pages: 32 },
+    { num: 676, title: 'פרשת חיי שרה', date: '13.11.2025', pages: 32 },
+    { num: 675, title: 'פרשת וירא', date: '6.11.2025', pages: 32 },
+    { num: 668, title: 'פרשת כי תבוא', date: '11.9.2025', pages: 51 },
+    { num: 663, title: 'פרשת ואתחנן', date: '7.8.2025', pages: 35 },
+    { num: 660, title: 'פרשת פנחס', date: '17.7.2025', pages: 35 },
+    { num: 634, title: 'פרשת ויגש', date: '2.1.2025', pages: 32 },
+    { num: 632, title: 'פרשת וישב', date: '19.12.2024', pages: 48 },
+    { num: 628, title: 'פרשת חיי שרה', date: '21.11.2024', pages: 32 },
+    { num: 625, title: 'פרשת נח', date: '30.10.2024', pages: 32 }
   ].map(i => ({ ...i, folder: 'issues/' + i.num, pdf: 'issues/' + i.num + '.pdf' }))
 };
 
@@ -150,4 +191,11 @@ window.PAPER.mergeArticles = function (list, deleted) {
   });
   const added = P.articles.filter(a => !have.has(a.id) && !gone.has(a.id));
   return [...added, ...fixed];
+};
+
+// גיליונות: גיליון שנוסף לקובץ הזה מצטרף לרשימה ששמורה מאזור הניהול (אלא אם הוסר שם)
+window.PAPER.mergeIssues = function (list, deleted) {
+  const gone = new Set((deleted || []).map(String));
+  const have = new Set(list.map(i => String(i.num)));
+  return [...list, ...window.PAPER.issues.filter(i => !have.has(String(i.num)) && !gone.has(String(i.num)))];
 };

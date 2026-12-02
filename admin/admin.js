@@ -363,6 +363,7 @@
     const raw = key in dirty ? (dirty[key] ?? S.defaults[key]) : S.current(key);
     let v = [];
     try { v = JSON.parse(raw); if (!Array.isArray(v)) v = []; } catch { v = []; }
+    if (key === 'data.issues' && P.mergeIssues) return P.mergeIssues(v, readList('data.issues_deleted'));
     if (key === 'data.articles' && P.mergeArticles) return P.mergeArticles(v, readList('data.articles_deleted'));
     return v;
   }
@@ -527,6 +528,7 @@
       const del = e.target.closest('[data-iss-del]');
       if (del && confirm(`להסיר את גיליון ${del.dataset.issDel} מהאתר? הקבצים עצמם נשארים בתיקייה.`)) {
         writeList('data.issues', list.filter(i => String(i.num) !== del.dataset.issDel));
+        writeList('data.issues_deleted', [...new Set([...readList('data.issues_deleted').map(String), del.dataset.issDel])]);
         viewIssues(main); toast('הוסר. לחצו "שמירה" כדי לאשר.');
       }
     };

@@ -15,12 +15,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Rubik:wght@700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <script>document.documentElement.classList.add('js');</script>
-  <script src="config.js?v=13"></script>
-  <script src="data.js?v=13" defer></script>
-  <script src="content.js?v=13" defer></script>
-  <script src="script.js?v=13" defer></script>
+  <script src="config.js?v=14"></script>
+  <script src="data.js?v=14" defer></script>
+  <script src="content.js?v=14" defer></script>
+  <script src="script.js?v=14" defer></script>
 </head>
 <body>
 
@@ -168,7 +168,16 @@
           </div>
         </div>
         <p class="issues__sub rv" data-edit="issues.sub" data-label="משפט מתחת לכותרת">כל הגיליונות האחרונים, עמוד אחרי עמוד. בטלפון מחליקים, במחשב לוחצים על החצים, ואפשר גם להוריד את הגיליון.</p>
-        <div class="issues" id="issue-list"></div>
+        <div class="iss-tools rv">
+          <label class="iss-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr-only">חיפוש גיליון</span>
+            <input type="search" id="issue-search" placeholder="חיפוש לפי מספר גיליון או פרשה" autocomplete="off">
+          </label>
+          <div class="iss-years" id="issue-years" role="group" aria-label="סינון לפי שנה"></div>
+        </div>
+        <div class="issues" id="issue-list" aria-live="polite"></div>
+        <p class="issues__empty" id="issue-empty" hidden>לא מצאנו גיליון כזה. נסו מספר אחר, או שם של פרשה.</p>
         <div class="issues__more"><button class="btn btn--ghost-dark" type="button" id="issues-more" hidden>לגיליונות קודמים</button></div>
       </div>
     </section>
