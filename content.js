@@ -93,6 +93,14 @@
       const text = a.dataset.waText || msg;
       a.href = 'https://wa.me/' + intl(wa) + (text ? '?text=' + encodeURIComponent(text) : '');
     });
+    const group = String(current('contact.wa_group') || '').trim();
+    const okGroup = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/.test(group);
+    document.querySelectorAll('[data-edit-wa-group]').forEach(a => {
+      if (okGroup) a.href = group.split('?')[0];
+      a.hidden = !okGroup;
+    });
+    const gs = document.getElementById('group');
+    if (gs) gs.hidden = !okGroup;
     if (dataChanged) window.dispatchEvent(new CustomEvent('paper:data'));
     window.dispatchEvent(new CustomEvent('lazy:applied'));
   }
@@ -197,10 +205,10 @@
     if (new URLSearchParams(location.search).has('admin') || fromEmail) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=24';
+      css.href = 'admin/admin.css?v=25';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=24';
+      js.src = 'admin/admin.js?v=25';
       document.body.append(js);
     }
   }

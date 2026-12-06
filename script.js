@@ -48,6 +48,16 @@
     $('article-filters').innerHTML = cats.map(c =>
       `<button class="chip-btn" type="button" role="tab" aria-selected="${c === cat}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
   }
+  // ---------- שיתוף כתבה בוואטסאפ ----------
+  const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7a2.8 2.8 0 0 0 1.8-1.3 2.3 2.3 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>';
+  const articleUrl = a => location.origin + location.pathname.replace(/index\.html$/, '') + '#katava-' + encodeURIComponent(a.id);
+  function shareHref(a) {
+    const t = String(a.teaser || '');
+    const short = t.length > 150 ? t.slice(0, t.lastIndexOf(' ', 150)) + '…' : t;
+    const text = `*${a.title}*\n${short ? short + '\n' : ''}\nלקריאה באתר "יהדות בשרון":\n${articleUrl(a)}`;
+    return 'https://wa.me/?text=' + encodeURIComponent(text);
+  }
+
   function renderArticles() {
     const all = articles();
     const list = cat === 'הכל' ? all : all.filter(a => a.cat === cat);
@@ -57,15 +67,15 @@
     $('article-list').innerHTML = ordered.map(a => {
       const img = safeUrl(a.img);
       const where = a.issue ? `גיליון ${esc(a.issue)}${a.page ? ` · עמוד ${esc(a.page)}` : ''}` : esc(a.date || '');
-      return `<button class="card ${a === featured ? 'card--featured' : ''}" type="button" data-article="${esc(a.id)}">
-        <span class="card__img">${img ? `<img src="${esc(img)}" alt="" loading="lazy" width="1000" height="1290">` : ''}</span>
+      return `<div class="card ${a === featured ? 'card--featured' : ''}" role="button" tabindex="0" data-article="${esc(a.id)}" aria-label="${esc(a.title)}">
+        <span class="card__img">${img ? `<img src="${esc(img)}" alt="" loading="lazy" width="1000" height="1290">` : ''}<a class="card__share" href="${esc(shareHref(a))}" target="_blank" rel="noopener" aria-label="שיתוף הכתבה בוואטסאפ" title="שיתוף בוואטסאפ">${WA_ICON}<span>שיתוף</span></a></span>
         <span class="card__body">
           <span class="cat-pill">${esc(a.cat)}</span>
           <h3>${esc(a.title)}</h3>
           <p>${esc(a.teaser)}</p>
           <span class="card__foot"><span>${where}</span><span class="card__more">${a.body ? 'לכתבה המלאה ←' : 'לקריאת הכתבה ←'}</span></span>
         </span>
-      </button>`;
+      </div>`;
     }).join('');
   }
 
@@ -308,12 +318,13 @@
     $('reader-meta').textContent = [a.date, a.issue && `גיליון ${a.issue}`, a.page && `עמוד ${a.page}`].filter(Boolean).join(' · ');
     $('reader-text').replaceChildren(...String(a.body || '').split(/\n+/).filter(Boolean).map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
     $('reader-page').hidden = !a.issue;
-    $('reader-share').href = 'https://wa.me/?text=' + encodeURIComponent(`${a.title}\n${location.href.split('#')[0]}`);
+    $('reader-share').href = shareHref(a);
+    history.replaceState(null, '', '#katava-' + encodeURIComponent(a.id));
     reader.hidden = false;
     document.body.classList.add('no-scroll');
     $('reader-close').focus();
   }
-  function closeReader() { reader.hidden = true; document.body.classList.remove('no-scroll'); if (lastFocus) lastFocus.focus(); }
+  function closeReader() { if (location.hash.startsWith('#katava-')) history.replaceState(null, '', location.pathname + location.search); reader.hidden = true; document.body.classList.remove('no-scroll'); if (lastFocus) lastFocus.focus(); }
   $('reader-close').addEventListener('click', closeReader);
   // תמונת כתבה: לחיצה פותחת אותה בגודל מלא, כדי להגדיל בנוחות
   $('reader-img').addEventListener('click', () => { if (reader.classList.contains('reader--clip')) window.open($('reader-img').src, '_blank', 'noopener'); });
@@ -409,10 +420,15 @@
     if (e.target.closest('[data-open-reel]')) { openReel(null); return; }
     const iss = e.target.closest('[data-issue]');
     if (iss) { openIssue(iss.dataset.issue, 1); return; }
+    if (e.target.closest('.card__share')) return;
     const art = e.target.closest('[data-article]');
     if (art) { openArticle(art.dataset.article); return; }
     const c = e.target.closest('[data-cat]');
     if (c) { cat = c.dataset.cat; renderFilters(); renderArticles(); }
+  });
+  $('article-list').addEventListener('keydown', e => {
+    const card = e.target.closest && e.target.closest('.card[data-article]');
+    if (card && e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openArticle(card.dataset.article); }
   });
   $('issues-more').addEventListener('click', () => { showAll = !showAll; renderIssues(); });
   $('issue-years').addEventListener('click', e => { const b = e.target.closest('[data-year]'); if (b) { issYear = b.dataset.year; renderIssues(); } });
@@ -437,4 +453,14 @@
   addEventListener('lazy:applied', syncMail);
   const m = location.hash.match(/^#gilayon-(\d+(?:\.\d+)?)(?:-(\d+))?$/);
   if (m) openIssue(m[1], m[2]);
+  // קישור ישיר לכתבה (מהשיתוף בוואטסאפ)
+  function fromHash() {
+    const k = location.hash.match(/^#katava-(.+)$/);
+    if (!k) return;
+    const id = decodeURIComponent(k[1]);
+    const tryOpen = () => { if (reader.hidden && articles().some(x => String(x.id) === id)) { openArticle(id); return true; } return false; };
+    if (!tryOpen()) addEventListener('paper:data', function once() { if (tryOpen()) removeEventListener('paper:data', once); });
+  }
+  fromHash();
+  addEventListener('hashchange', fromHash);
 })();
