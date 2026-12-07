@@ -1,0 +1,25 @@
+{
+  "name": "יהדות בשרון",
+  "short_name": "יהדות בשרון",
+  "description": "המקומון המוביל בשרון לבית היהודי: הגיליון החדש לדפדוף, כתבות ועדכונים מהקהילה.",
+  "id": "/",
+  "start_url": "/?source=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "he",
+  "background_color": "#231F20",
+  "theme_color": "#231F20",
+  "categories": ["news", "magazines"],
+  "icons": [
+    { "src": "assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/app/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "הגיליון החדש", "url": "/?source=app#issues", "icons": [{ "src": "assets/app/icon-192.png", "sizes": "192x192" }] },
+    { "name": "כתבות", "url": "/?source=app#articles", "icons": [{ "src": "assets/app/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
