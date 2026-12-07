@@ -204,7 +204,8 @@
     { id: 'clients', label: 'לקוחות' },
     { id: 'texts', label: 'טקסטים' },
     { id: 'images', label: 'לוגו ותמונות' },
-    { id: 'settings', label: 'פרטי קשר וצבעים' }
+    { id: 'settings', label: 'פרטי קשר וצבעים' },
+    { id: 'push', label: 'התראות' }
   ];
   let tab = 'leads';
   let dirty = {};
@@ -257,7 +258,7 @@
     root.querySelectorAll('.adm-tab').forEach(b => b.classList.toggle('adm-tab--on', b.dataset.tab === id));
     const main = root.querySelector('.adm-main');
     main.onclick = main.onchange = main.oninput = null;
-    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, videos: viewVideos, clients: viewClients, texts: viewTexts, images: viewImages, settings: viewSettings })[id](main);
+    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, videos: viewVideos, clients: viewClients, texts: viewTexts, images: viewImages, settings: viewSettings, push: viewPush })[id](main);
   }
 
   function markDirty(key, value) {
@@ -546,6 +547,68 @@
       if (pdf && !/^https:\/\//.test(pdf)) { toast('הקישור לקובץ צריך להתחיל ב-https://', true); return; }
       writeList('data.issues', [{ num, title: f.title.value.trim(), date: f.date.value.trim(), pdf, cover }, ...list]);
       viewIssues(main); toast('הגיליון נוסף. לחצו "שמירה" כדי לפרסם.');
+    };
+  }
+
+  // ---------- התראות לטלפון ----------
+  async function viewPush(main) {
+    if (!S.LIVE) { main.innerHTML = '<p class="adm-empty">התראות עובדות רק כשהאתר מחובר לענן.</p>'; return; }
+    main.innerHTML = '<p class="adm-empty">טוען...</p>';
+    const latest = readList('data.issues').filter(i => !i.label).sort((a, b) => b.num - a.num)[0] || {};
+    let st = null, setup = '';
+    try {
+      const { data, error } = await sb.rpc('push_stats');
+      if (error) throw error;
+      st = data;
+      if (!st.ready) {
+        const r = await sb.functions.invoke('push', { body: { action: 'init' } });
+        if (r.error) setup = 'function';
+        else { const again = await sb.rpc('push_stats'); st = again.data || st; }
+      }
+    } catch (err) { setup = 'sql'; }
+
+    if (setup) {
+      main.innerHTML = `
+        <div class="adm-head"><div><h2>התראות לטלפון</h2><p>עוד צעד אחד של הגדרה בענן.</p></div></div>
+        <div class="adm-card adm-group adm-group--flat"><p>${setup === 'sql' ? 'צריך להריץ פעם אחת את קובץ ההגדרה של ההתראות ב-Supabase.' : 'צריך להתקין פעם אחת את שירות השליחה (push) ב-Supabase.'} בקשו מ-Claude, והוא ידריך אתכם.</p></div>`;
+      return;
+    }
+
+    const when = d => new Date(d).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    main.innerHTML = `
+      <div class="adm-head"><div><h2>התראות לטלפון</h2><p>הודעה קצרה שמגיעה לכל מי שהפעיל התראות באתר או באפליקציה.</p></div></div>
+      <div class="adm-stats">
+        <div class="adm-stat adm-stat--2"><b>${esc(st.total)}</b><span>רשומים להתראות</span></div>
+        <div class="adm-stat adm-stat--1"><b>${esc(st.week)}</b><span>הצטרפו השבוע</span></div>
+        <div class="adm-stat adm-stat--0"><b>${esc((st.log || []).length)}</b><span>התראות אחרונות</span></div>
+      </div>
+      <form class="adm-card adm-group adm-group--flat" data-push-form>
+        <h3>שליחת התראה</h3>
+        ${field('כותרת', `<input name="title" maxlength="60" required value="${esc(latest.num ? `גיליון ${latest.num} כבר כאן!` : 'הגיליון החדש כבר כאן!')}">`, 'עד 60 תווים. זה מה שרואים בגדול.')}
+        ${field('טקסט', `<input name="body" maxlength="150" value="${esc(latest.title ? `${latest.title} · לחצו לדפדוף בגיליון החדש` : 'לחצו לדפדוף בגיליון החדש')}">`)}
+        ${field('לאן מגיעים בלחיצה', `<select name="url" class="adm-select"><option value="/?source=push#gilayon-new">הגיליון החדש (נפתח לדפדוף)</option><option value="/?source=push#articles">הכתבות</option><option value="/?source=push">דף הבית</option></select>`)}
+        <button class="adm-btn adm-btn--yellow" type="submit" ${st.total ? '' : 'disabled'}>שליחה ל-${esc(st.total)} רשומים</button>
+        ${st.total ? '' : '<p class="adm-hint">עוד אין רשומים. ברגע שמישהו יפעיל התראות, הוא יופיע כאן.</p>'}
+      </form>
+      ${(st.log || []).length ? `<div class="adm-leads">${st.log.map(l => `
+        <article class="adm-card adm-item"><div class="adm-item__text"><b>${esc(l.title)}</b><small>${esc(when(l.sent_at))} · הגיע ל-${esc(l.ok)} מתוך ${esc(l.total)}</small></div></article>`).join('')}</div>` : ''}`;
+
+    const form = main.querySelector('[data-push-form]');
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const f = form.elements;
+      if (!confirm(`לשלוח את ההתראה "${f.title.value}" ל-${st.total} רשומים?`)) return;
+      const btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; btn.textContent = 'שולח...';
+      try {
+        const { data, error } = await sb.functions.invoke('push', { body: { action: 'send', title: f.title.value, body: f.body.value, url: f.url.value } });
+        if (error || !data || data.error) throw new Error((data && data.error) || 'השליחה נכשלה');
+        toast(`נשלח! ההתראה הגיעה ל-${data.sent} טלפונים.`);
+        viewPush(main);
+      } catch (err) {
+        toast(err.message || 'השליחה נכשלה. נסו שוב.', true);
+        btn.disabled = false; btn.textContent = `שליחה ל-${st.total} רשומים`;
+      }
     };
   }
 

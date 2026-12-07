@@ -451,8 +451,14 @@
   syncMail();
   addEventListener('paper:data', () => { renderAll(); syncMail(); });
   addEventListener('lazy:applied', syncMail);
-  const m = location.hash.match(/^#gilayon-(\d+(?:\.\d+)?)(?:-(\d+))?$/);
-  if (m) openIssue(m[1], m[2]);
+  // קישור ישיר לגיליון: #gilayon-729, או #gilayon-new לגיליון האחרון (מההתראות)
+  function issueHash() {
+    if (location.hash === '#gilayon-new') { const i = mainIssues()[0]; if (i) openIssue(i.num, 1); return; }
+    const m = location.hash.match(/^#gilayon-(\d+(?:\.\d+)?)(?:-(\d+))?$/);
+    if (m) openIssue(m[1], m[2]);
+  }
+  issueHash();
+  addEventListener('hashchange', issueHash);
   // קישור ישיר לכתבה (מהשיתוף בוואטסאפ)
   function fromHash() {
     const k = location.hash.match(/^#katava-(.+)$/);

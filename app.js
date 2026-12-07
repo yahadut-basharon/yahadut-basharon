@@ -166,6 +166,89 @@
     setTimeout(() => { t.classList.remove('is-in'); setTimeout(() => t.remove(), 400); }, 4200);
   }
 
+  // ---------- התראות על גיליון חדש ----------
+  const CFG = window.SITE_CONFIG || {};
+  const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!CFG.supabaseUrl && !isAdmin;
+  const NOTIFY_KEY = 'yb-notify-closed';
+  const rpc = (name, args) => fetch(`${CFG.supabaseUrl}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: CFG.supabaseKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args || {})
+  });
+  const toKey = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  let pushKey = null;
+
+  async function pushState() {
+    if (!pushOK || Notification.permission === 'denied') return 'off';
+    if (isIOS && !standalone()) return 'off';
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub && Notification.permission === 'granted') return 'on';
+      if (!pushKey) { const r = await rpc('push_public_key'); pushKey = r.ok ? await r.json() : null; }
+      return pushKey ? 'ask' : 'off';
+    } catch (e) { return 'off'; }
+  }
+
+  async function subscribe() {
+    track('push_click');
+    hideNotifyBar();
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { toast('אפשר להפעיל התראות בכל רגע מההגדרות של הטלפון'); return; }
+      const reg = await navigator.serviceWorker.ready;
+      if (!pushKey) { const r = await rpc('push_public_key'); pushKey = r.ok ? await r.json() : null; }
+      if (!pushKey) throw new Error('no key');
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(pushKey) });
+      const j = sub.toJSON();
+      const res = await rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+      if (!res.ok) throw new Error('save ' + res.status);
+      track('push_subscribed');
+      drawNotify('on');
+      toast('מעולה! נודיע לך כשיוצא גיליון חדש.');
+    } catch (e) {
+      toast('משהו השתבש. נסו שוב בעוד רגע.');
+    }
+  }
+
+  function drawNotify(state) {
+    const sec = $('notify');
+    if (sec) sec.hidden = state !== 'ask';
+    if (state !== 'ask') hideNotifyBar();
+  }
+
+  function showNotifyBar() {
+    const bar = $('notify-bar');
+    if (!bar || !standalone()) return;
+    const t = Number(localStorage.getItem(NOTIFY_KEY) || 0);
+    if (t && Date.now() - t < 14 * 864e5) return;
+    if (document.querySelector('.viewer:not([hidden]), .reader:not([hidden]), .reel-modal:not([hidden])')) { setTimeout(showNotifyBar, 8000); return; }
+    bar.hidden = false;
+    requestAnimationFrame(() => bar.classList.add('is-in'));
+    document.body.classList.add('has-appbar');
+  }
+  function hideNotifyBar(remember) {
+    const bar = $('notify-bar');
+    if (!bar) return;
+    if (remember) localStorage.setItem(NOTIFY_KEY, String(Date.now()));
+    bar.classList.remove('is-in');
+    bar.hidden = true;
+    document.body.classList.remove('has-appbar');
+  }
+
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-push-on]')) { e.preventDefault(); subscribe(); return; }
+    if (e.target.closest('#notify-bar-close')) hideNotifyBar(true);
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!pushOK) return;
+    addEventListener('load', async () => {
+      const st = await pushState();
+      drawNotify(st);
+      if (st === 'ask') setTimeout(showNotifyBar, 5000);
+    });
+  });
+
   document.addEventListener('DOMContentLoaded', () => {
     if (standalone()) { hideAll(); return; }
     document.addEventListener('click', e => {

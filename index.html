@@ -28,9 +28,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Rubik:wght@700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
   <script>document.documentElement.classList.add('js');</script>
-  <script src="config.js?v=26"></script>
+  <script src="config.js?v=27"></script>
   <script>
     (function () {
       var id = (window.SITE_CONFIG || {}).gaId || '';
@@ -42,10 +42,10 @@
       gtag('js', new Date()); gtag('config', id);
     })();
   </script>
-  <script src="data.js?v=26" defer></script>
-  <script src="content.js?v=26" defer></script>
-  <script src="script.js?v=26" defer></script>
-  <script src="app.js?v=26" defer></script>
+  <script src="data.js?v=27" defer></script>
+  <script src="content.js?v=27" defer></script>
+  <script src="script.js?v=27" defer></script>
+  <script src="app.js?v=27" defer></script>
 </head>
 <body>
 
@@ -191,6 +191,20 @@
             <p data-edit="app.sub" data-label="משפט מתחת לכותרת">התקינו את האפליקציה של "יהדות בשרון" בחינם. הגיליון החדש והכתבות תמיד במסך הבית, בלי חנות אפליקציות ובלי הרשמה.</p>
           </div>
           <a class="btn btn--yellow btn--lg group__btn" href="?install" data-app-install><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 7.5v7M9 11.5l3 3 3-3"/></svg><span data-edit="app.btn" data-label="טקסט הכפתור">התקנת האפליקציה</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- התראות על גיליון חדש -->
+    <section class="group-sec app-sec" id="notify" data-section="התראות" hidden>
+      <div class="wrap">
+        <div class="group group--notify rv">
+          <span class="group__icon group__icon--bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></span>
+          <div class="group__text">
+            <h2 class="group__title"><span data-edit="notify.title1" data-label="כותרת, התחלה">גיליון חדש יצא? </span><em data-edit="notify.title2" data-label="כותרת, מילה מודגשת">תדעו ראשונים</em></h2>
+            <p data-edit="notify.sub" data-label="משפט מתחת לכותרת">הפעילו התראות, ונשלח לכם הודעה קצרה לטלפון כשהגיליון החדש עולה. בלי ספאם, רק מה שחשוב.</p>
+          </div>
+          <a class="btn btn--yellow btn--lg group__btn" href="#notify" data-push-on><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span data-edit="notify.btn" data-label="טקסט הכפתור">כן, תודיעו לי</span></a>
         </div>
       </div>
     </section>
@@ -505,6 +519,15 @@
     <div class="app-bar__text"><b>יהדות בשרון</b><span>עכשיו גם כאפליקציה, בחינם</span></div>
     <a class="btn btn--yellow btn--sm" href="?install" data-app-install>התקנה</a>
     <button class="app-bar__close" type="button" id="app-bar-close" aria-label="סגירה">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+
+  <div class="app-bar" id="notify-bar" hidden>
+    <span class="app-bar__bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg></span>
+    <div class="app-bar__text"><b>גיליון חדש יצא?</b><span>נודיע לך בהתראה לטלפון</span></div>
+    <a class="btn btn--yellow btn--sm" href="#notify" data-push-on>תודיעו לי</a>
+    <button class="app-bar__close" type="button" id="notify-bar-close" aria-label="סגירה">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
   </div>

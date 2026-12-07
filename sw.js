@@ -1,6 +1,6 @@
 // האפליקציה של יהדות בשרון: שומר את האתר בטלפון, כדי שייפתח מהר וגם בלי אינטרנט.
 // כשמשנים את רשימת הקבצים כאן, מעלים את מספר הגרסה.
-const VERSION = 'yb-1';
+const VERSION = 'yb-2';
 const SHELL = 'shell-' + VERSION;
 const MEDIA = 'media-v1';
 const MEDIA_MAX = 400;
@@ -99,5 +99,37 @@ self.addEventListener('message', e => {
       try { const res = await fetch(url.href); if (res.ok) await cache.put(url.href, res); } catch (err) { break; }
     }
     trim(MEDIA);
+  })());
+});
+
+// ---------- התראות על גיליון חדש ----------
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  const title = d.title || 'יהדות בשרון';
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.body || '',
+    icon: '/assets/app/icon-192.png',
+    badge: '/assets/app/badge-96.png',
+    lang: 'he',
+    dir: 'rtl',
+    tag: d.tag || 'yb',
+    data: { url: typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/?source=push' }
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (new URL(w.url).origin === self.location.origin && 'focus' in w) {
+        await w.focus();
+        if ('navigate' in w) return w.navigate(url);
+        return;
+      }
+    }
+    return self.clients.openWindow(url);
   })());
 });
