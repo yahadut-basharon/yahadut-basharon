@@ -339,6 +339,20 @@
     if (sec) sec.hidden = !list.length;
     if (!$('client-list')) return;
     $('client-list').innerHTML = list.map(c => `<li class="client"><img src="${esc(c.logo)}" alt="${esc(c.name || '')}" loading="lazy"></li>`).join('');
+    const more = $('clients-more');
+    if (!more) return;
+    const set = open => {
+      $('client-list').classList.toggle('clients--collapsed', !open);
+      more.setAttribute('aria-expanded', String(open));
+      more.textContent = open ? 'להציג פחות' : `לכל הלקוחות (${list.length})`;
+    };
+    more.hidden = list.length <= 6;
+    set(more.hidden);
+    more.onclick = () => {
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      set(open);
+      if (!open) $('clients').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
   }
 
   // ---------- סרטונים ----------
