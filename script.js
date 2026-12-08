@@ -339,19 +339,24 @@
     if (sec) sec.hidden = !list.length;
     if (!$('client-list')) return;
     $('client-list').innerHTML = list.map(c => `<li class="client"><img src="${esc(c.logo)}" alt="${esc(c.name || '')}" loading="lazy"></li>`).join('');
+    const row = items => `<div class="cmq__row"><div class="cmq__track" style="--dur:${Math.max(20, items.length * 4)}s">${
+      [...items, ...items].map(c => `<span class="cmq__item"><img src="${esc(c.logo)}" alt="" loading="lazy"></span>`).join('')}</div></div>`;
+    const mq = $('client-marquee');
+    if (mq) mq.innerHTML = list.length ? row(list.filter((_, i) => i % 2 === 0)) + (list.length > 1 ? row(list.filter((_, i) => i % 2 === 1)) : '') : '';
     const more = $('clients-more');
     if (!more) return;
     const set = open => {
-      $('client-list').classList.toggle('clients--collapsed', !open);
+      $('client-list').hidden = !open;
+      if (mq) mq.hidden = open;
       more.setAttribute('aria-expanded', String(open));
       more.textContent = open ? 'להציג פחות' : `לכל הלקוחות (${list.length})`;
     };
-    more.hidden = list.length <= 6;
-    set(more.hidden);
+    more.hidden = !list.length;
+    set(false);
     more.onclick = () => {
       const open = more.getAttribute('aria-expanded') !== 'true';
       set(open);
-      if (!open) $('clients').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('clients').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
   }
 
