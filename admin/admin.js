@@ -209,6 +209,7 @@
   ];
   let tab = (p => TABS.some(t => t.id === p) ? p : 'leads')(new URLSearchParams(location.search).get('admin'));
   let dirty = {};
+  let pendingIssue = null; // גיליון שנוסף ועוד לא נשמר: אחרי השמירה יוצאת עליו התראה אוטומטית
 
   function renderApp() {
     root.innerHTML = `
@@ -272,9 +273,12 @@
     btn.disabled = true;
     try {
       await api.saveContent(dirty);
+      const issue = dirty['data.issues'] && pendingIssue && readList('data.issues').some(i => i.num === pendingIssue.num) ? pendingIssue : null;
       dirty = {};
+      pendingIssue = null;
       root.querySelector('.adm-save').hidden = true;
       toast('נשמר. השינויים כבר באתר.');
+      if (issue) autoPush(issue);
     } catch (err) {
       toast(err.message || 'השמירה נכשלה. נסו שוב.', true);
     }
@@ -546,11 +550,23 @@
       const pdf = f.pdf.value.trim();
       if (pdf && !/^https:\/\//.test(pdf)) { toast('הקישור לקובץ צריך להתחיל ב-https://', true); return; }
       writeList('data.issues', [{ num, title: f.title.value.trim(), date: f.date.value.trim(), pdf, cover }, ...list]);
+      if (!list.length || num > list[0].num) pendingIssue = { num, title: f.title.value.trim() };
       viewIssues(main); toast('הגיליון נוסף. לחצו "שמירה" כדי לפרסם.');
     };
   }
 
   // ---------- התראות לטלפון ----------
+  const pushText = i => ({ title: `גיליון ${i.num} כבר כאן!`, body: i.title ? `${i.title} · לחצו לדפדוף בגיליון החדש` : 'לחצו לדפדוף בגיליון החדש' });
+
+  // גיליון חדש נשמר: שולחים התראה לכל הרשומים (פעם אחת בלבד לכל גיליון)
+  async function autoPush(i) {
+    if (!S.LIVE) return;
+    try {
+      const { data } = await sb.functions.invoke('push', { body: { action: 'auto', issue: i.num, ...pushText(i), url: '/?source=push#gilayon-new' } });
+      if (data && data.sent) setTimeout(() => toast(`וגם נשלחה התראה על הגיליון ל-${data.sent} טלפונים.`), 2500);
+    } catch (err) { /* ההתראה לא חיונית לשמירה */ }
+  }
+
   async function viewPush(main) {
     if (!S.LIVE) { main.innerHTML = '<p class="adm-empty">התראות עובדות רק כשהאתר מחובר לענן.</p>'; return; }
     main.innerHTML = '<p class="adm-empty">טוען...</p>';
@@ -582,10 +598,11 @@
         <div class="adm-stat adm-stat--1"><b>${esc(st.week)}</b><span>הצטרפו השבוע</span></div>
         <div class="adm-stat adm-stat--0"><b>${esc((st.log || []).length)}</b><span>התראות אחרונות</span></div>
       </div>
+      <p class="adm-hint adm-push-auto">${st.last_issue ? `ההתראה על גיליון ${esc(st.last_issue)} כבר יצאה. ` : ''}על כל גיליון חדש יוצאת התראה אוטומטית, ברגע שהוא עולה לאתר. כאן אפשר לשלוח גם הודעה מיוחדת.</p>
       <form class="adm-card adm-group adm-group--flat" data-push-form>
         <h3>שליחת התראה</h3>
-        ${field('כותרת', `<input name="title" maxlength="60" required value="${esc(latest.num ? `גיליון ${latest.num} כבר כאן!` : 'הגיליון החדש כבר כאן!')}">`, 'עד 60 תווים. זה מה שרואים בגדול.')}
-        ${field('טקסט', `<input name="body" maxlength="150" value="${esc(latest.title ? `${latest.title} · לחצו לדפדוף בגיליון החדש` : 'לחצו לדפדוף בגיליון החדש')}">`)}
+        ${field('כותרת', `<input name="title" maxlength="60" required value="${esc(latest.num ? pushText(latest).title : 'הגיליון החדש כבר כאן!')}">`, 'עד 60 תווים. זה מה שרואים בגדול.')}
+        ${field('טקסט', `<input name="body" maxlength="150" value="${esc(latest.num ? pushText(latest).body : 'לחצו לדפדוף בגיליון החדש')}">`)}
         ${field('לאן מגיעים בלחיצה', `<select name="url" class="adm-select"><option value="/?source=push#gilayon-new">הגיליון החדש (נפתח לדפדוף)</option><option value="/?source=push#articles">הכתבות</option><option value="/?source=push">דף הבית</option></select>`)}
         <button class="adm-btn adm-btn--yellow" type="submit" ${st.total ? '' : 'disabled'}>שליחה ל-${esc(st.total)} רשומים</button>
         ${st.total ? '' : '<p class="adm-hint">עוד אין רשומים. ברגע שמישהו יפעיל התראות, הוא יופיע כאן.</p>'}
@@ -601,7 +618,7 @@
       const btn = form.querySelector('button[type=submit]');
       btn.disabled = true; btn.textContent = 'שולח...';
       try {
-        const { data, error } = await sb.functions.invoke('push', { body: { action: 'send', title: f.title.value, body: f.body.value, url: f.url.value } });
+        const { data, error } = await sb.functions.invoke('push', { body: { action: 'send', title: f.title.value, body: f.body.value, url: f.url.value, issue: latest.num || null } });
         if (error || !data || data.error) throw new Error((data && data.error) || 'השליחה נכשלה');
         toast(`נשלח! ההתראה הגיעה ל-${data.sent} טלפונים.`);
         viewPush(main);

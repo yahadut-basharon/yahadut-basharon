@@ -1,5 +1,5 @@
 // שליחת התראות לטלפון (Web Push) לכל מי שנרשם באפליקציה של יהדות בשרון.
-// מותקן ב-Supabase > Edge Functions בשם push. רק מנהל האתר יכול להפעיל אותו.
+// מותקן ב-Supabase > Edge Functions בשם push. רק מנהל האתר, או מי שמחזיק במפתח השליחה האוטומטית, יכול להפעיל אותו.
 // המפתחות נוצרים כאן בפעם הראשונה ונשמרים במסד הנתונים. אין צורך להגדיר שום סוד.
 
 const CORS = {
@@ -82,7 +82,7 @@ async function handle(req) {
   const rpc = async (name, args = {}) => {
     const r = await fetch(`${base}/rest/v1/rpc/${name}`, {
       method: 'POST',
-      headers: { apikey, Authorization: auth, 'Content-Type': 'application/json' },
+      headers: { apikey, ...(auth ? { Authorization: auth } : {}), 'Content-Type': 'application/json' },
       body: JSON.stringify(args)
     });
     const t = await r.text();
@@ -91,16 +91,27 @@ async function handle(req) {
   };
   try {
     const body = await req.json().catch(() => ({}));
-    if (!(await rpc('is_admin'))) return json({ error: 'רק מנהל האתר יכול לשלוח התראות' }, 403);
-    let data = await rpc('push_admin_data');
+    // שליחה אוטומטית (כשגיליון חדש עולה לאתר) מגיעה עם מפתח שליחה במקום כניסת מנהל
+    const token = typeof body.token === 'string' && body.token.length >= 30 ? body.token : null;
+    const tk = token ? { p_token: token } : {};
+    if (!token && !(await rpc('is_admin'))) return json({ error: 'רק מנהל האתר יכול לשלוח התראות' }, 403);
+    let data = await rpc('push_admin_data', tk);
     if (!data || !data.config) {
+      if (token) return json({ error: 'צריך לפתוח פעם אחת את לשונית ההתראות באזור הניהול' }, 400);
       const k = await genKeys();
       await rpc('push_set_keys', { p_public: k.pub, p_private: k.jwk });
       data = await rpc('push_admin_data');
     }
     const keys = { pub: data.config.public_key, jwk: data.config.private_jwk };
     const subs = data.subs || [];
-    if (body.action !== 'send') return json({ ok: true, total: subs.length });
+    if (body.action !== 'send' && body.action !== 'auto') return json({ ok: true, total: subs.length });
+
+    const issue = Number(body.issue) > 0 ? Number(body.issue) : null;
+    // אוטומטי: שולחים רק פעם אחת על כל גיליון
+    if (body.action === 'auto') {
+      if (!issue) return json({ error: 'חסר מספר גיליון' }, 400);
+      if (Number(data.config.last_issue || 0) >= issue) return json({ ok: true, skipped: true, total: subs.length, sent: 0 });
+    }
 
     const title = String(body.title || '').trim().slice(0, 80);
     const text = String(body.body || '').trim().slice(0, 200);
@@ -118,8 +129,8 @@ async function handle(req) {
         else if (errors.length < 5) errors.push(`${r.status} ${r.text || ''}`);
       });
     }
-    if (gone.length) await rpc('push_remove', { p_endpoints: gone });
-    await rpc('push_log_add', { p_title: title, p_body: text, p_total: subs.length, p_ok: ok, p_removed: gone.length });
+    if (gone.length) await rpc('push_remove', { p_endpoints: gone, ...tk });
+    await rpc('push_log_add', { p_title: title, p_body: text, p_total: subs.length, p_ok: ok, p_removed: gone.length, p_issue: issue, ...tk });
     return json({ ok: true, total: subs.length, sent: ok, removed: gone.length, errors });
   } catch (e) {
     return json({ error: String(e && e.message || e) }, 500);

@@ -169,3 +169,4 @@
 .adm-item__text small { color: var(--a-muted); }
 .adm-item__act { display: flex; align-items: center; gap: 6px; }
 .adm-item__act .adm-link:disabled { opacity: .3; }
+.adm-push-auto { margin: 0 0 14px; font-size: 15px; }
