@@ -207,7 +207,7 @@
     { id: 'settings', label: 'פרטי קשר וצבעים' },
     { id: 'push', label: 'התראות' }
   ];
-  let tab = 'leads';
+  let tab = (p => TABS.some(t => t.id === p) ? p : 'leads')(new URLSearchParams(location.search).get('admin'));
   let dirty = {};
 
   function renderApp() {
