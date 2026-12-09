@@ -22,6 +22,11 @@
       try { gone = JSON.parse(S.current('data.articles_deleted') || '[]'); } catch { gone = []; }
       return P.mergeArticles(list, gone);
     }
+    if (key === 'videos' && raw && P.mergeVideos) {
+      let gone = [];
+      try { gone = JSON.parse(S.current('data.videos_deleted') || '[]'); } catch { gone = []; }
+      return P.mergeVideos(list, gone);
+    }
     return list;
   }
   const issues = () => data('issues').slice().sort((a, b) => b.num - a.num);

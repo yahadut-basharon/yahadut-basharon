@@ -374,6 +374,7 @@
     try { v = JSON.parse(raw); if (!Array.isArray(v)) v = []; } catch { v = []; }
     if (key === 'data.issues' && P.mergeIssues) return P.mergeIssues(v, readList('data.issues_deleted'));
     if (key === 'data.articles' && P.mergeArticles) return P.mergeArticles(v, readList('data.articles_deleted'));
+    if (key === 'data.videos' && P.mergeVideos) return P.mergeVideos(v, readList('data.videos_deleted'));
     return v;
   }
   const writeList = (key, list) => markDirty(key, JSON.stringify(list));
@@ -723,6 +724,7 @@
       const del = e.target.closest('[data-vid-del]');
       if (del && confirm(`להסיר את הסרטון של גיליון ${del.dataset.vidDel} מהאתר? הקובץ עצמו נשאר בתיקייה.`)) {
         writeList('data.videos', list.filter(v => String(v.num) !== del.dataset.vidDel));
+        writeList('data.videos_deleted', [...new Set([...readList('data.videos_deleted').map(String), del.dataset.vidDel])]);
         viewVideos(main); toast('הוסר. לחצו "שמירה" כדי לאשר.');
       }
     };
