@@ -338,14 +338,30 @@
   $('reader-page').addEventListener('click', () => { const a = readerArticle; closeReader(); if (a) openIssue(a.issue, a.page); });
 
   // ---------- הלקוחות שלנו ----------
+  // קישור של לקוח: כתובת אתר, או מספר טלפון שהופך לוואטסאפ
+  const clientHref = v => {
+    v = String(v || '').trim();
+    if (!v) return '';
+    const d = v.replace(/[\s\-().+]/g, '');
+    if (/^\d{9,13}$/.test(d)) return 'https://wa.me/' + (d.startsWith('0') ? '972' + d.slice(1) : d);
+    if (/^https?:\/\//i.test(v)) return v;
+    if (/^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(v)) return 'https://' + v;
+    return '';
+  };
+  const clientLink = (c, inner, cls, extra = '') => {
+    const href = clientHref(c.link);
+    if (!href) return cls ? `<span class="${cls}">${inner}</span>` : inner;
+    const label = /wa\.me/.test(href) ? `לוואטסאפ של ${c.name || 'הלקוח'}` : `לאתר של ${c.name || 'הלקוח'}`;
+    return `<a${cls ? ` class="${cls}"` : ' class="client__link"'} href="${esc(href)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${inner}</a>`;
+  };
   function renderClients() {
     const list = data('clients').filter(c => safeUrl(c.logo));
     const sec = $('clients');
     if (sec) sec.hidden = !list.length;
     if (!$('client-list')) return;
-    $('client-list').innerHTML = list.map(c => `<li class="client"><img src="${esc(c.logo)}" alt="${esc(c.name || '')}" loading="lazy"></li>`).join('');
+    $('client-list').innerHTML = list.map(c => `<li class="client">${clientLink(c, `<img src="${esc(c.logo)}" alt="${esc(c.name || '')}" loading="lazy">`)}</li>`).join('');
     const row = items => `<div class="cmq__row"><div class="cmq__track" style="--dur:${Math.max(20, items.length * 4)}s">${
-      [...items, ...items].map(c => `<span class="cmq__item"><img src="${esc(c.logo)}" alt="" loading="lazy"></span>`).join('')}</div></div>`;
+      [...items, ...items].map(c => clientLink(c, `<img src="${esc(c.logo)}" alt="" loading="lazy">`, 'cmq__item', ' tabindex="-1"')).join('')}</div></div>`;
     const mq = $('client-marquee');
     if (mq) mq.innerHTML = list.length ? row(list.filter((_, i) => i % 2 === 0)) + (list.length > 1 ? row(list.filter((_, i) => i % 2 === 1)) : '') : '';
     const more = $('clients-more');

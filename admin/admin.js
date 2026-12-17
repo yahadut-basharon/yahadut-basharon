@@ -639,6 +639,7 @@
         <h3>הוספת לוגו</h3>
         <div class="adm-row">
           ${field('שם העסק', `<input name="name" required placeholder="למשל: מאפיית השכונה">`)}
+          ${field('קישור (לא חובה)', `<input name="link" dir="ltr" placeholder="www.example.co.il או 050-1234567">`, 'כתובת אתר, או מספר טלפון שייפתח בוואטסאפ.')}
         </div>
         <div class="adm-image__actions">
           <label class="adm-btn adm-btn--ghost-dark adm-btn--sm">בחירת לוגו<input type="file" accept="image/*" data-cl-file hidden></label>
@@ -649,10 +650,11 @@
       <div class="adm-leads">${list.map((c, n) => `
         <article class="adm-card adm-item">
           ${okImg(c.logo) ? `<img src="${esc(c.logo)}" alt="" style="object-fit:contain;background:#fff">` : '<span class="adm-item__noimg"></span>'}
-          <div class="adm-item__text"><b>${esc(c.name || 'ללא שם')}</b></div>
+          <div class="adm-item__text"><b>${esc(c.name || 'ללא שם')}</b><small dir="ltr" style="display:block;opacity:.7">${esc(c.link || 'אין קישור')}</small></div>
           <div class="adm-item__act">
             <button class="adm-link" data-cl-up="${n}" ${n === 0 ? 'disabled' : ''} aria-label="להזיז למעלה">↑</button>
             <button class="adm-link" data-cl-down="${n}" ${n === list.length - 1 ? 'disabled' : ''} aria-label="להזיז למטה">↓</button>
+            <button class="adm-link" data-cl-link="${n}">קישור</button>
             <button class="adm-link adm-link--danger" data-cl-del="${n}">הסרה</button>
           </div>
         </article>`).join('')}</div>`;
@@ -662,6 +664,16 @@
       if (e.target.matches('[data-cl-file]')) { const url = await pickImage(e.target); if (url) { logo = url; main.querySelector('[data-cl-status]').textContent = 'הלוגו מוכן'; } }
     };
     main.onclick = e => {
+      const ln = e.target.closest('[data-cl-link]');
+      if (ln) {
+        const i = Number(ln.dataset.clLink);
+        const v = prompt(`קישור ל"${list[i].name || 'הלקוח'}": כתובת אתר, או מספר טלפון לוואטסאפ. להסרת הקישור משאירים ריק.`, list[i].link || '');
+        if (v === null) return;
+        const next = list.slice(); next[i] = { ...next[i], link: v.trim() };
+        if (!next[i].link) delete next[i].link;
+        writeList('data.clients', next); viewClients(main); toast('הקישור עודכן. לחצו "שמירה" כדי לפרסם.');
+        return;
+      }
       const up = e.target.closest('[data-cl-up]'), down = e.target.closest('[data-cl-down]'), del = e.target.closest('[data-cl-del]');
       const move = (i, j) => { const next = list.slice(); [next[i], next[j]] = [next[j], next[i]]; writeList('data.clients', next); viewClients(main); };
       if (up) move(Number(up.dataset.clUp), Number(up.dataset.clUp) - 1);
@@ -674,7 +686,8 @@
     form.onsubmit = e => {
       e.preventDefault();
       if (!logo) { toast('צריך לבחור קובץ לוגו', true); return; }
-      writeList('data.clients', [...list, { name: form.elements.name.value.trim(), logo }]);
+      const link = form.elements.link.value.trim();
+      writeList('data.clients', [...list, { name: form.elements.name.value.trim(), logo, ...(link ? { link } : {}) }]);
       viewClients(main); toast('הלוגו נוסף. לחצו "שמירה" כדי לפרסם.');
     };
   }
