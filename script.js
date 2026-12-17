@@ -351,7 +351,11 @@
   const clientLink = (c, inner, cls, extra = '') => {
     const href = clientHref(c.link);
     if (!href) return cls ? `<span class="${cls}">${inner}</span>` : inner;
-    const label = /wa\.me/.test(href) ? `לוואטסאפ של ${c.name || 'הלקוח'}` : `לאתר של ${c.name || 'הלקוח'}`;
+    const wa = /wa\.me/.test(href);
+    const label = wa ? `לוואטסאפ של ${c.name || 'הלקוח'}` : `לאתר של ${c.name || 'הלקוח'}`;
+    // סימן קטן בפינה: יש כאן קישור (בועת הודעה לוואטסאפ, חץ החוצה לאתר)
+    inner += `<span class="clink${wa ? ' clink--wa' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${
+      wa ? '<path d="M4 12a8 8 0 1 1 3.3 6.5L4 20l1.3-3.5A7.9 7.9 0 0 1 4 12z"/>' : '<path d="M19 12H5M11 6l-6 6 6 6" transform="rotate(45 12 12)"/>'}</svg></span>`;
     return `<a${cls ? ` class="${cls}"` : ' class="client__link"'} href="${esc(href)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${inner}</a>`;
   };
   function renderClients() {
