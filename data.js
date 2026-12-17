@@ -105,7 +105,9 @@ window.PAPER = {
     { name: "נתניה", logo: 'assets/clients/36.png' },
     { name: "מכון וינגייט", logo: 'assets/clients/37.png' },
     { name: "מאוחדת", logo: 'assets/clients/38.png' },
-    { name: "תפארת פנחס", logo: 'assets/clients/39.png' }
+    { name: "תפארת פנחס", logo: 'assets/clients/39.png' },
+    { name: "דפוס המגנטון", logo: 'assets/clients/40.png' },
+    { name: "Glass Pic", logo: 'assets/clients/41.png' }
   ],
 
   // סרטונים: סרטון קצר על כל גיליון. src = קובץ הסרטון, poster = תמונת השער שלו.
