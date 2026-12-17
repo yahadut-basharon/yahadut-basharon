@@ -107,7 +107,8 @@ window.PAPER = {
     { name: "מאוחדת", logo: 'assets/clients/38.png', link: 'https://www.meuhedet.co.il' },
     { name: "תפארת פנחס", logo: 'assets/clients/39.png' },
     { name: "דפוס המגנטון", logo: 'assets/clients/40.png', link: 'https://hamagneton.co.il' },
-    { name: "Glass Pic", logo: 'assets/clients/41.png', link: 'https://glasspic.co.il' }
+    { name: "Glass Pic", logo: 'assets/clients/41.png', link: 'https://glasspic.co.il' },
+    { name: "נופש מהדרין", logo: 'assets/clients/42.png', link: 'https://nofesh-mehadrin.co.il' }
   ],
 
   // סרטונים: סרטון קצר על כל גיליון. src = קובץ הסרטון, poster = תמונת השער שלו.
