@@ -634,7 +634,7 @@
   function viewClients(main) {
     const list = readList('data.clients');
     main.innerHTML = `
-      <div class="adm-head"><div><h2>הלקוחות שלנו</h2><p>${list.length} לוגואים באתר. אפשר לשנות את הסדר בחצים, להוסיף ולהסיר.</p></div></div>
+      <div class="adm-head"><div><h2>הלקוחות שלנו</h2><p>${list.length} לוגואים באתר. אפשר לשנות את הסדר בחצים, להוסיף ולהסיר. ליד כל לוגו עם קישור רואים כמה פעמים לחצו עליו, כדי להראות ללקוח.</p></div></div>
       <form class="adm-card adm-group adm-group--flat" data-cl-form>
         <h3>הוספת לוגו</h3>
         <div class="adm-row">
@@ -650,7 +650,7 @@
       <div class="adm-leads">${list.map((c, n) => `
         <article class="adm-card adm-item">
           ${okImg(c.logo) ? `<img src="${esc(c.logo)}" alt="" style="object-fit:contain;background:#fff">` : '<span class="adm-item__noimg"></span>'}
-          <div class="adm-item__text"><b>${esc(c.name || 'ללא שם')}</b><small dir="ltr" style="display:block;opacity:.7">${esc(c.link || 'אין קישור')}</small></div>
+          <div class="adm-item__text"><b>${esc(c.name || 'ללא שם')}</b><small dir="ltr" style="display:block;opacity:.7">${esc(c.link || 'אין קישור')}</small><small data-cl-stat="${n}" style="display:block;font-weight:700"></small></div>
           <div class="adm-item__act">
             <button class="adm-link" data-cl-up="${n}" ${n === 0 ? 'disabled' : ''} aria-label="להזיז למעלה">↑</button>
             <button class="adm-link" data-cl-down="${n}" ${n === list.length - 1 ? 'disabled' : ''} aria-label="להזיז למטה">↓</button>
@@ -658,6 +658,16 @@
             <button class="adm-link adm-link--danger" data-cl-del="${n}">הסרה</button>
           </div>
         </article>`).join('')}</div>`;
+    // כמה פעמים לחצו על כל לוגו באתר
+    if (S.LIVE && sb) sb.rpc('client_clicks_stats').then(({ data, error }) => {
+      if (error) return;
+      list.forEach((c, n) => {
+        const el = main.querySelector(`[data-cl-stat="${n}"]`);
+        if (!el || !c.link) return;
+        const s = (data || {})[(c.name || '').trim()] || {};
+        el.textContent = `לחיצות: ${s.d30 || 0} ב-30 הימים האחרונים · ${s.month || 0} החודש · ${s.total || 0} בסך הכול`;
+      });
+    });
     const form = main.querySelector('[data-cl-form]');
     let logo = '';
     main.onchange = async e => {

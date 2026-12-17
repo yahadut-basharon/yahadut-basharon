@@ -356,18 +356,40 @@
     // סימן קטן בפינה: יש כאן קישור (בועת הודעה לוואטסאפ, חץ החוצה לאתר)
     inner += `<span class="clink${wa ? ' clink--wa' : ''}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${
       wa ? '<path d="M4 12a8 8 0 1 1 3.3 6.5L4 20l1.3-3.5A7.9 7.9 0 0 1 4 12z"/>' : '<path d="M19 12H5M11 6l-6 6 6 6" transform="rotate(45 12 12)"/>'}</svg></span>`;
-    return `<a${cls ? ` class="${cls}"` : ' class="client__link"'} href="${esc(href)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${inner}</a>`;
+    return `<a${cls ? ` class="${cls}"` : ' class="client__link"'} href="${esc(href)}" target="_blank" rel="noopener" title="${esc(label)}" aria-label="${esc(label)}" data-client="${esc(c.name || '')}"${extra}>${inner}</a>`;
   };
+  // משבצת למפרסמים חדשים: "הלוגו שלך כאן". הקישור מועתק מכפתור הוואטסאפ שמתחת ללוגואים
+  const youTile = (cls, extra) => `<a class="${cls}" href="https://wa.me/972542316935" target="_blank" rel="noopener" data-ad-tile${extra}><b>הלוגו שלך כאן</b><span>רוצים להופיע? דברו איתנו</span></a>`;
+  // ספירת לחיצות על לוגו (פעם אחת לכל לקוח בכל ביקור)
+  const countClick = name => {
+    if (!name) return;
+    try { if (sessionStorage.getItem('cc:' + name)) return; sessionStorage.setItem('cc:' + name, '1'); } catch {}
+    if (typeof gtag === 'function') gtag('event', 'client_click', { client_name: name });
+    const C = window.SITE_CONFIG || {};
+    if (C.supabaseUrl && C.supabaseKey) fetch(`${C.supabaseUrl}/rest/v1/rpc/client_click`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: C.supabaseKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_name: name })
+    }).catch(() => {});
+  };
+  document.addEventListener('click', e => {
+    const tile = e.target.closest('[data-ad-tile]');
+    if (tile) { const cta = document.querySelector('.clients__cta [data-edit-wa]'); if (cta) tile.href = cta.href; return; }
+    const a = e.target.closest('a[data-client]');
+    if (a) countClick(a.dataset.client);
+  });
+  document.addEventListener('auxclick', e => { const a = e.target.closest('a[data-client]'); if (a && e.button === 1) countClick(a.dataset.client); });
   function renderClients() {
     const list = data('clients').filter(c => safeUrl(c.logo));
     const sec = $('clients');
     if (sec) sec.hidden = !list.length;
     if (!$('client-list')) return;
-    $('client-list').innerHTML = list.map(c => `<li class="client">${clientLink(c, `<img src="${esc(c.logo)}" alt="${esc(c.name || '')}" loading="lazy">`)}</li>`).join('');
+    $('client-list').innerHTML = list.map(c => `<li class="client">${clientLink(c, `<img src="${esc(c.logo)}" alt="${esc(c.name || '')}" loading="lazy">`)}</li>`).join('')
+      + `<li class="client client--you">${youTile('client__link client__you', '')}</li>`;
     const row = items => `<div class="cmq__row"><div class="cmq__track" style="--dur:${Math.max(20, items.length * 4)}s">${
-      [...items, ...items].map(c => clientLink(c, `<img src="${esc(c.logo)}" alt="" loading="lazy">`, 'cmq__item', ' tabindex="-1"')).join('')}</div></div>`;
+      [...items, ...items].map(c => c.you ? youTile('cmq__item cmq__you', ' tabindex="-1"') : clientLink(c, `<img src="${esc(c.logo)}" alt="" loading="lazy">`, 'cmq__item', ' tabindex="-1"')).join('')}</div></div>`;
     const mq = $('client-marquee');
-    if (mq) mq.innerHTML = list.length ? row(list.filter((_, i) => i % 2 === 0)) + (list.length > 1 ? row(list.filter((_, i) => i % 2 === 1)) : '') : '';
+    if (mq) mq.innerHTML = list.length ? row([...list.filter((_, i) => i % 2 === 0), { you: true }]) + (list.length > 1 ? row(list.filter((_, i) => i % 2 === 1)) : '') : '';
     const more = $('clients-more');
     if (!more) return;
     const set = open => {
