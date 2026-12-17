@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /supabase/
+Disallow: /_build/
+
+Sitemap: https://yahadut-basharon.co.il/sitemap.xml
