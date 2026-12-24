@@ -208,7 +208,15 @@
     if (!open) return;
     box.hidden = false;
     document.querySelectorAll('[data-mail-link]').forEach(a => { a.hidden = false; });
-    if (location.hash === '#mail') box.scrollIntoView();
+    if (location.hash === '#mail') {
+      // מי שהגיע מקוד ה-QR נוחת על הטופס, גם אם תוכן שמעליו נטען מאוחר. עוצרים ברגע שהגולש נוגע בדף.
+      const go = () => box.scrollIntoView({ behavior: 'instant', block: 'start' });
+      const timer = setInterval(go, 250);
+      const stop = () => clearInterval(timer);
+      ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(n => addEventListener(n, stop, { once: true, passive: true }));
+      setTimeout(stop, 4000);
+      go();
+    }
 
     const f = form.elements;
     const msg = form.querySelector('.mail-form__msg');
@@ -253,10 +261,10 @@
     if (new URLSearchParams(location.search).has('admin') || fromEmail) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=47';
+      css.href = 'admin/admin.css?v=48';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=47';
+      js.src = 'admin/admin.js?v=48';
       document.body.append(js);
     }
   }
