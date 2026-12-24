@@ -802,7 +802,7 @@ ${(d.cats ? byCategory(picked) : [['', picked]]).map(([cat, list]) => `${cat ? `
       <details class="adm-mail-settings" ${missing.length ? 'open' : ''}><summary>הגדרות הדיוור</summary>
         <form class="adm-card adm-group adm-group--flat" data-mail-setup>
           ${field('שולחים מהכתובת', `<select name="from_email" class="adm-select" dir="ltr"><option value="">בחירה</option>${st.senders.map(s => `<option value="${esc(s.email)}" ${s.email === st.from_email ? 'selected' : ''}>${esc(s.email)}</option>`).join('')}</select>`, 'כתובות מוסיפים ומאשרים ב-Kit: Settings, ואז Email.')}
-          ${field('טופס ההרשמה ב-Kit', `<select name="form_id" class="adm-select"><option value="">ההרשמה באתר סגורה</option>${st.forms.map(f => `<option value="${esc(f.id)}" ${Number(f.id) === Number(st.form_id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`, 'הטופס ששולח את מייל האישור לנרשמים. ברגע שבוחרים, ההרשמה מופיעה באתר.')}
+          ${field('טופס ההרשמה ב-Kit', `<select name="form_id" class="adm-select"><option value="">ההרשמה באתר סגורה</option>${st.forms.map(f => `<option value="${esc(f.id)}" ${Number(f.id) === Number(st.form_id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`, 'ברגע שבוחרים טופס, ההרשמה מופיעה באתר. מי שנרשם נכנס ישר לרשימה.')}
           <button class="adm-btn adm-btn--yellow" type="submit">שמירת ההגדרות</button>
         </form>
         ${keyForm}

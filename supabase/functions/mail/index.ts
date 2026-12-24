@@ -103,14 +103,14 @@ async function signup(req, body) {
   if (!allowed) throw new Fail('יותר מדי ניסיונות. נסו שוב מאוחר יותר.', 429);
 
   const name = cleanName(body.name);
-  // נרשם חדש נכנס כ"ממתין", ו-Kit שולח לו מייל אישור. מי שכבר רשום נשאר כמו שהוא.
-  const made = await kit(cfg.kit_key, '/v4/subscribers', { method: 'POST', body: { email_address: email, state: 'inactive', ...(name ? { first_name: name } : {}) } });
+  // נרשם חדש נכנס ישר לרשימה, בלי מייל אישור. מי שכבר רשום נשאר כמו שהוא.
+  const made = await kit(cfg.kit_key, '/v4/subscribers', { method: 'POST', body: { email_address: email, state: 'active', ...(name ? { first_name: name } : {}) } });
   if (!made.ok) throw kitFail(made, 'ההרשמה נכשלה');
-  const added = await kit(cfg.kit_key, `/v4/forms/${cfg.form_id}/subscribers`, { method: 'POST', body: { email_address: email, referrer: 'https://yahadut-basharon.co.il/' } });
-  if (!added.ok) throw kitFail(added, 'ההרשמה נכשלה');
+  // Kit לא מפעיל מחדש מי שהסיר את עצמו או שהמיילים אליו חוזרים. לא אומרים לו שנרשם.
+  if (made.data.subscriber?.state !== 'active') throw new Fail('לא הצלחנו לרשום את הכתובת הזו. כתבו לנו ל-iton@yahadut-basharon.co.il ונעזור.', 400);
   await db('mail_contacts?on_conflict=email', {
     method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
-    body: [{ email, name: name || null, source: 'site', status: 'synced', synced_at: new Date().toISOString(), consent: 'סימון תיבת אישור בטופס ההרשמה באתר, ואישור במייל דרך Kit' }]
+    body: [{ email, name: name || null, source: 'site', status: 'synced', synced_at: new Date().toISOString(), consent: 'סימון תיבת אישור בטופס ההרשמה באתר' }]
   });
   return json({ ok: true }); // אותה תשובה לכולם, כדי שאי אפשר יהיה לבדוק מי רשום
 }
