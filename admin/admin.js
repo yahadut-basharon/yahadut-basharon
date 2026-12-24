@@ -613,6 +613,13 @@
     return { read: i.folder ? `${SITE}/?source=mail#gilayon-${i.num}` : abs(i.pdf) || `${SITE}/?source=mail`, pdf: abs(i.pdf), cover: /^data:/.test(cover) ? '' : abs(cover) };
   }
 
+  // הכתבות לפי קטגוריה, בסדר של האתר. קטגוריה בלי כתבות לא מופיעה.
+  function byCategory(arts) {
+    const groups = new Map(P.categories.map(c => [c, []]));
+    arts.forEach(a => { const c = a.cat || 'עוד בעיתון'; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(a); });
+    return [...groups].filter(g => g[1].length);
+  }
+
   // המייל עצמו. בנוי מטבלאות ומעיצוב בתוך התגיות, כי כך תוכנות המייל מציגות אותו נכון.
   function letterHtml(i, d, arts) {
     const l = issueLinks(i);
@@ -627,7 +634,8 @@ ${l.cover ? `<tr><td align="center" style="padding:22px 28px 0;"><a href="${esc(
 <tr><td align="center" style="padding:22px 28px 6px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#F26722" style="border-radius:30px;"><a href="${esc(l.read)}" style="display:inline-block;padding:16px 38px;font-family:Arial,sans-serif;font-size:19px;font-weight:bold;color:#231F20;text-decoration:none;">לקריאת הגיליון</a></td></tr></table></td></tr>
 ${l.pdf && l.pdf !== l.read ? `<tr><td align="center" style="padding:8px 28px 0;"><a href="${esc(l.pdf)}" style="font-family:Arial,sans-serif;font-size:16px;color:#231F20;">להורדת הגיליון (PDF)</a></td></tr>` : ''}
 ${picked.length ? `<tr><td style="padding:26px 28px 0;"><h2 style="${p}font-size:21px;color:#231F20;">השבוע בעיתון</h2></td></tr>
-${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-right:5px solid #F26722;padding:4px 14px;"><a href="${SITE}/?source=mail#katava-${encodeURIComponent(a.id)}" style="${p}display:block;font-size:18px;line-height:1.4;font-weight:bold;color:#231F20;text-decoration:none;">${esc(oneLine(a.title))}</a></td></tr></table></td></tr>`).join('\n')}` : ''}
+${(d.cats ? byCategory(picked) : [['', picked]]).map(([cat, list]) => `${cat ? `<tr><td style="padding:20px 28px 0;"><h3 style="${p}font-size:16px;line-height:1.4;color:#C94A0C;">${esc(oneLine(cat))}</h3></td></tr>
+` : ''}${list.map(a => `<tr><td style="padding:10px 28px 0;"><table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-right:5px solid #F26722;padding:4px 14px;"><a href="${SITE}/?source=mail#katava-${encodeURIComponent(a.id)}" style="${p}display:block;font-size:18px;line-height:1.4;font-weight:bold;color:#231F20;text-decoration:none;">${esc(oneLine(a.title))}</a></td></tr></table></td></tr>`).join('\n')}`).join('\n')}` : ''}
 <tr><td align="center" style="padding:28px 28px 26px;"><a href="${SITE}/?source=mail" style="font-family:Arial,sans-serif;font-size:17px;font-weight:bold;color:#C94A0C;">לכל הכתבות והגיליונות באתר</a></td></tr>
 <tr><td bgcolor="#231F20" style="padding:20px 28px;"><p style="${p}font-size:14px;line-height:1.7;color:#ECE7E5;text-align:center;">קיבלתם את המייל כי ביקשתם לקבל את עיתון "יהדות בשרון". העיתון כולל פרסומות.<br><a href="{{ unsubscribe_url }}" style="color:#FFB37A;">להסרה מהרשימה</a><br>{{ address }}</p></td></tr>
 </table></div>`;
@@ -714,7 +722,7 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
     const artsOf = n => readList('data.articles').filter(a => Number(a.issue) === Number(n));
     const freshDraft = i => ({
       num: i.num, subject: `גיליון ${i.num} כבר כאן${i.title ? ` · ${oneLine(i.title)}` : ''}`,
-      preview: oneLine((artsOf(i.num)[0] || {}).title) || 'הגיליון החדש של יהדות בשרון', intro: '', arts: artsOf(i.num).slice(0, 5).map(a => a.id)
+      preview: oneLine((artsOf(i.num)[0] || {}).title) || 'הגיליון החדש של יהדות בשרון', intro: '', cats: true, arts: byCategory(artsOf(i.num)).flatMap(g => g[1].slice(0, 2)).map(a => a.id)
     });
     if (issues[0] && (!mailDraft || !issues.some(i => i.num === mailDraft.num))) mailDraft = freshDraft(issues[0]);
     const wasSent = n => st.log.find(l => l.kind === 'all' && l.status === 'sent' && Number(l.issue) === Number(n));
@@ -736,7 +744,8 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
         ${field('שורה שמופיעה ליד הנושא', `<input name="preview" maxlength="150" value="${esc(mailDraft.preview)}">`, 'הטקסט הקטן שרואים ברשימת המיילים, לפני שפותחים.')}
         ${field('כמה מילים אישיות (לא חובה)', `<textarea name="intro" rows="3" maxlength="800">${esc(mailDraft.intro)}</textarea>`)}
         <fieldset class="adm-mail-arts"><legend>כותרות שיופיעו במייל</legend>
-          ${artsOf(mailDraft.num).map(a => `<label class="adm-check"><input type="checkbox" name="art" value="${esc(a.id)}" ${mailDraft.arts.includes(a.id) ? 'checked' : ''}><span>${esc(a.title)}</span></label>`).join('') || '<p class="adm-hint">אין באתר כתבות מהגיליון הזה.</p>'}
+          <label class="adm-check"><input type="checkbox" name="cats" ${mailDraft.cats ? 'checked' : ''}><span>להציג במייל את שמות הקטגוריות</span></label>
+          ${byCategory(artsOf(mailDraft.num)).map(([cat, list]) => `<div class="adm-mail-cat"><b>${esc(cat)}</b>${list.map(a => `<label class="adm-check"><input type="checkbox" name="art" value="${esc(a.id)}" ${mailDraft.arts.includes(a.id) ? 'checked' : ''}><span>${esc(a.title)}</span></label>`).join('')}</div>`).join('') || '<p class="adm-hint">אין באתר כתבות מהגיליון הזה.</p>'}
         </fieldset>
         <details class="adm-mail-preview"><summary>איך המייל ייראה</summary><iframe title="תצוגה מקדימה של המייל" sandbox></iframe></details>
         <div class="adm-mail-steps">
@@ -828,7 +837,7 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
       form.oninput = () => {
         const f = form.elements;
         if (Number(f.num.value) !== mailDraft.num) { mailDraft = freshDraft(issues.find(i => i.num === Number(f.num.value))); viewMail(main); return; }
-        Object.assign(mailDraft, { subject: f.subject.value, preview: f.preview.value, intro: f.intro.value, arts: [...form.querySelectorAll('[name="art"]:checked')].map(x => x.value) });
+        Object.assign(mailDraft, { subject: f.subject.value, preview: f.preview.value, intro: f.intro.value, cats: f.cats.checked, arts: [...form.querySelectorAll('[name="art"]:checked')].map(x => x.value) });
         refresh();
       };
       const run = async (btn, busy, body, success) => {
