@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url><loc>https://yahadut-basharon.co.il/</loc><lastmod>2026-12-17</lastmod><image:image><image:loc>https://yahadut-basharon.co.il/assets/share.jpg</image:loc></image:image></url>
-  <url><loc>https://yahadut-basharon.co.il/archive/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://yahadut-basharon.co.il/</loc><lastmod>2026-12-23</lastmod><image:image><image:loc>https://yahadut-basharon.co.il/assets/share.jpg</image:loc></image:image></url>
+  <url><loc>https://yahadut-basharon.co.il/archive/</loc><lastmod>2026-12-23</lastmod></url>
+  <url><loc>https://yahadut-basharon.co.il/gilayon/732/</loc><lastmod>2026-12-23</lastmod><image:image><image:loc>https://yahadut-basharon.co.il/issues/732/cover.jpg</image:loc></image:image></url>
   <url><loc>https://yahadut-basharon.co.il/gilayon/731/</loc><lastmod>2026-12-17</lastmod><image:image><image:loc>https://yahadut-basharon.co.il/issues/731/cover.jpg</image:loc></image:image></url>
   <url><loc>https://yahadut-basharon.co.il/gilayon/730/</loc><lastmod>2026-12-10</lastmod><image:image><image:loc>https://yahadut-basharon.co.il/issues/730/cover.jpg</image:loc></image:image></url>
   <url><loc>https://yahadut-basharon.co.il/gilayon/729/</loc><lastmod>2026-12-03</lastmod><image:image><image:loc>https://yahadut-basharon.co.il/issues/729/cover.jpg</image:loc></image:image></url>

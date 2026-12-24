@@ -205,10 +205,10 @@
     if (new URLSearchParams(location.search).has('admin') || fromEmail) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=42';
+      css.href = 'admin/admin.css?v=43';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=42';
+      js.src = 'admin/admin.js?v=43';
       document.body.append(js);
     }
   }
