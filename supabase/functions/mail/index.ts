@@ -171,14 +171,21 @@ async function importContacts(body) {
 }
 
 // מעבירים קבוצה קטנה בכל פעם. הדפדפן קורא שוב עד שנגמר, ואפשר לעצור ולהמשיך בכל רגע.
-async function sync(cfg) {
-  const batch = await db(`mail_contacts?status=eq.pending&select=email,name&order=created_at,email&limit=${SYNC_BATCH}`);
+async function sync(cfg, body) {
+  const size = Math.min(SYNC_BATCH, Math.max(1, Math.floor(Number(body.max)) || SYNC_BATCH));
+  const batch = await db(`mail_contacts?status=eq.pending&select=email,name&order=created_at,email&limit=${size}`);
   let done = 0, failed = 0, slow = false;
   for (let i = 0; i < batch.length && !slow; i += 5) {
     await Promise.all(batch.slice(i, i + 5).map(async c => {
       const r = await kit(cfg.kit_key, '/v4/subscribers', { method: 'POST', body: { email_address: c.email, state: 'active', ...(c.name ? { first_name: c.name } : {}) } });
       const where = `mail_contacts?email=eq.${encodeURIComponent(c.email)}`;
-      if (r.ok) { done++; await db(where, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'synced', error: null, synced_at: new Date().toISOString() } }); }
+      const state = r.data.subscriber?.state;
+      if (r.ok && state && state !== 'active') {
+        // Kit לא מפעיל מחדש מי שהסיר את עצמו, וטוב שכך
+        const why = state === 'inactive' ? 'עוד לא אישר את ההרשמה במייל' : state === 'bounced' ? 'המיילים אליו חוזרים' : 'הסיר את עצמו מהרשימה';
+        failed++; await db(where, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'error', error: why } });
+      }
+      else if (r.ok) { done++; await db(where, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'synced', error: null, synced_at: new Date().toISOString() } }); }
       else if (r.status === 422 || r.status === 400) { failed++; await db(where, { method: 'PATCH', prefer: 'return=minimal', body: { status: 'error', error: r.error } }); }
       else if (r.status === 429 || r.status === 0 || r.status >= 500) slow = true; // נשאר בתור לפעם הבאה
       else throw kitFail(r, 'ההעברה ל-Kit נעצרה');
@@ -186,6 +193,42 @@ async function sync(cfg) {
   }
   const counts = await db('rpc/mail_counts', { method: 'POST', body: {} });
   return { ok: true, done, failed, slow, counts };
+}
+
+// ---------- ניהול הרשימה ----------
+async function listContacts(body) {
+  const PAGE = 30;
+  const q = String(body.q ?? '').replace(/[,()"*%\\\u0000-\u001f]/g, ' ').trim().slice(0, 100);
+  const from = Math.max(0, Math.floor(Number(body.from)) || 0);
+  const find = q ? `&or=${encodeURIComponent(`(email.ilike."*${q}*",name.ilike."*${q}*")`)}` : '';
+  const rows = await db(`mail_contacts?select=email,name,source,status,error${find}&order=created_at.desc,email&offset=${from}&limit=${PAGE + 1}`);
+  return { ok: true, rows: rows.slice(0, PAGE), more: rows.length > PAGE };
+}
+
+// מסירים קודם ב-Kit ורק אז מהרשימה, כדי שמי שנמחק לא ימשיך לקבל מיילים
+async function removeContact(body) {
+  const email = cleanEmail(body.email);
+  if (!email) throw new Fail('כתובת המייל לא תקינה');
+  const cfg = await config();
+  if (cfg) {
+    const r = await kit(cfg.kit_key, `/v4/subscribers?status=all&email_address=${encodeURIComponent(email)}`);
+    if (!r.ok) throw kitFail(r, 'ההסרה נכשלה');
+    const sub = (r.data.subscribers || []).find(s => String(s.email_address).toLowerCase() === email);
+    if (sub && (sub.state === 'active' || sub.state === 'inactive')) {
+      const off = await kit(cfg.kit_key, `/v4/subscribers/${Number(sub.id)}/unsubscribe`, { method: 'POST', body: {} });
+      if (!off.ok) throw kitFail(off, 'ההסרה נכשלה');
+    }
+  }
+  await db(`mail_contacts?email=eq.${encodeURIComponent(email)}`, { method: 'DELETE', prefer: 'return=minimal' });
+  return { ok: true };
+}
+
+// מוחקים רק את מה שהגיע מקובץ ועוד לא עבר ל-Kit. מי שנרשם באתר נשאר.
+async function clearWaiting() {
+  const count = async () => { const c = await db('rpc/mail_counts', { method: 'POST', body: {} }); return c.pending + c.error; };
+  const before = await count();
+  await db('mail_contacts?source=eq.import&status=in.(pending,error)', { method: 'DELETE', prefer: 'return=minimal' });
+  return { ok: true, removed: before - await count() };
 }
 
 function letter(body) {
@@ -282,13 +325,16 @@ export async function handle(req) {
     if (body.action === 'status') return json(await status(me));
     if (body.action === 'setup') return json(await setup(body));
     if (body.action === 'import') return json(await importContacts(body));
+    if (body.action === 'list') return json(await listContacts(body));
+    if (body.action === 'remove') return json(await removeContact(body));
+    if (body.action === 'clear') return json(await clearWaiting());
     if (body.action === 'retry') {
       await db('mail_contacts?status=eq.error', { method: 'PATCH', prefer: 'return=minimal', body: { status: 'pending', error: null } });
       return json({ ok: true });
     }
     const cfg = await config();
     if (!cfg) throw new Fail('עוד לא חיברתם את Kit');
-    if (body.action === 'sync') return json(await sync(cfg));
+    if (body.action === 'sync') return json(await sync(cfg, body));
     if (body.action === 'test') return json(await sendTest(cfg, body, me));
     if (body.action === 'send') return json(await sendAll(cfg, body));
     if (body.action === 'stats') {

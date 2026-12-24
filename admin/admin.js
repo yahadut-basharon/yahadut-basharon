@@ -570,15 +570,18 @@
   const mailDemo = {
     connected: false, me: 'you@example.com', form_id: 1, from_email: 'iton@yahadut-basharon.co.il', limit: 10000, active: 0,
     forms: [{ id: 1, name: 'הרשמה מהאתר' }], senders: [{ email: 'iton@yahadut-basharon.co.il', name: 'יהדות בשרון', status: 'confirmed' }],
-    counts: { pending: 0, synced: 0, error: 0, site: 0, site_week: 0 }, log: [], seen: new Set()
+    counts: { pending: 0, synced: 0, error: 0, site: 0, site_week: 0 }, log: [], people: new Map()
   };
   async function mailDemoCall(b) {
     const d = mailDemo, now = new Date().toISOString();
     await new Promise(r => setTimeout(r, 250));
-    if (b.action === 'status') return JSON.parse(JSON.stringify({ ...d, seen: undefined, ok: true }));
+    if (b.action === 'status') return JSON.parse(JSON.stringify({ ...d, people: undefined, ok: true }));
     if (b.action === 'setup') { d.connected = true; if ('form_id' in b) d.form_id = Number(b.form_id) || null; if ('from_email' in b) d.from_email = b.from_email; }
-    if (b.action === 'import') { const fresh = b.contacts.filter(c => !d.seen.has(c.email)); fresh.forEach(c => d.seen.add(c.email)); d.counts.pending += fresh.length; return { ok: true, added: fresh.length, existing: b.contacts.length - fresh.length }; }
-    if (b.action === 'sync') { const n = Math.min(25, d.counts.pending); d.counts.pending -= n; d.counts.synced += n; d.active += n; return { ok: true, done: n, failed: 0, slow: false, counts: { ...d.counts } }; }
+    if (b.action === 'import') { const fresh = b.contacts.filter(c => !d.people.has(c.email)); fresh.forEach(c => d.people.set(c.email, { ...c, source: 'import', status: 'pending' })); d.counts.pending += fresh.length; return { ok: true, added: fresh.length, existing: b.contacts.length - fresh.length }; }
+    if (b.action === 'sync') { const next = [...d.people.values()].filter(p => p.status === 'pending').slice(0, Math.min(25, b.max || 25)), n = next.length; next.forEach(p => { p.status = 'synced'; }); d.counts.pending -= n; d.counts.synced += n; d.active += n; return { ok: true, done: n, failed: 0, slow: false, counts: { ...d.counts } }; }
+    if (b.action === 'list') { const all = [...d.people.values()].filter(p => (p.email + ' ' + (p.name || '')).includes(b.q)); return { ok: true, rows: all.slice(b.from, b.from + 30), more: all.length > b.from + 30 }; }
+    if (b.action === 'remove') { const p = d.people.get(b.email); if (p) { d.people.delete(b.email); d.counts[p.status]--; if (p.status === 'synced') d.active--; } }
+    if (b.action === 'clear') { let removed = 0; for (const [k, p] of d.people) if (p.status === 'pending') { d.people.delete(k); removed++; } d.counts.pending = 0; return { ok: true, removed }; }
     if (b.action === 'test' || b.action === 'send') {
       d.log.unshift({ issue: b.issue, kind: b.action === 'test' ? 'test' : 'all', status: 'sent', subject: b.subject, content_hash: await letterHash(b), broadcast_id: 1, created_at: now });
       return { ok: true, to: d.me };
@@ -757,10 +760,30 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
           <p data-mail-synctext></p>
           <progress data-mail-bar max="1" value="0" aria-label="התקדמות ההעברה"></progress>
           <div class="adm-image__actions">
+            <select class="adm-select adm-mail-amount" data-mail-amount aria-label="כמה להעביר"><option value="500">500 ראשונים</option><option value="1500">1,500</option><option value="0">את כולם</option></select>
             <button class="adm-btn adm-btn--yellow adm-btn--sm" type="button" data-mail-sync>העברה ל-Kit</button>
             <button class="adm-link" type="button" data-mail-retry ${c.error ? '' : 'hidden'}>לנסות שוב את ${num(c.error)} שנכשלו</button>
           </div>
         </div>
+      </section>
+
+      <section class="adm-card adm-group adm-group--flat">
+        <h3>ניהול הרשימה</h3>
+        <form class="adm-mail-row" data-mail-find>
+          ${field('חיפוש לפי מייל או שם', '<input name="q" type="search" maxlength="100" autocomplete="off">')}
+          <button class="adm-btn adm-btn--ghost-dark" type="submit">חיפוש</button>
+        </form>
+        <div class="adm-mail-list" data-mail-list role="status"></div>
+        <details class="adm-mail-add"><summary>הוספת כתובת אחת</summary>
+          <form class="adm-mail-import" data-mail-add>
+            ${field('מייל', '<input name="email" type="email" dir="ltr" required maxlength="200" autocomplete="off">')}
+            ${field('שם (לא חובה)', '<input name="name" maxlength="80" autocomplete="off">')}
+            ${field('איך האדם אישר לקבל את העיתון?', '<input name="consent" required minlength="3" maxlength="400" placeholder="למשל: ביקש בטלפון">')}
+            <button class="adm-btn adm-btn--yellow" type="submit">הוספה לרשימה</button>
+          </form>
+        </details>
+        ${c.pending || c.error ? `<div class="adm-mail-clear"><p class="adm-hint">העליתם קובץ לא נכון? אפשר למחוק את כל הכתובות שהגיעו מקובץ ועוד לא עברו ל-Kit, ואז להעלות קובץ חדש. מי שנרשם באתר לא נמחק.</p>
+          <button class="adm-btn adm-btn--danger adm-btn--sm" type="button" data-mail-clear>מחיקת הרשימה שהעליתי</button></div>` : ''}
       </section>
 
       ${st.log.length ? `<h3 class="adm-mail-h">מה נשלח</h3><div class="adm-leads">${st.log.map(l => `
@@ -871,7 +894,7 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
       box.hidden = !(k.pending || k.error);
       main.querySelector('[data-mail-pending]').textContent = num(k.pending);
       main.querySelector('[data-mail-synctext]').textContent = k.pending
-        ? `${num(k.pending)} נמענים ממתינים. ההעברה לוקחת ${k.pending > 100 ? `בערך ${num(Math.ceil(k.pending / 100))} דקות` : 'כדקה'}, והדף צריך להישאר פתוח. אם הוא נסגר, אפשר להמשיך מאותו מקום.`
+        ? `${num(k.pending)} נמענים ממתינים. בפעם הראשונה כדאי להתחיל מ-500 ולהגדיל בכל שבוע. כל 500 לוקחים בערך 5 דקות, והדף צריך להישאר פתוח. אם הוא נסגר, אפשר להמשיך מאותו מקום.`
         : 'כל הנמענים הועברו.';
       main.querySelector('[data-mail-bar]').value = k.synced / Math.max(1, k.synced + k.pending);
       syncBtn.hidden = !k.pending;
@@ -879,14 +902,19 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
     };
     const syncLoop = async () => {
       mailSync = true; drawSync(c);
+      const amount = main.querySelector('[data-mail-amount]');
+      let left = Number(amount.value) || Infinity, reached = false;
+      amount.disabled = true;
       let misses = 0, finished = false;
       while (mailSync && main.contains(syncBtn)) {
         const started = Date.now();
         try {
-          const r = await mailCall({ action: 'sync' });
+          const r = await mailCall({ action: 'sync', max: Math.min(25, left) });
           misses = r.slow && !r.done ? misses + 1 : 0;
           Object.assign(c, r.counts);
+          left -= r.done + r.failed;
           if (!r.counts.pending) { finished = true; break; }
+          if (left <= 0) { reached = true; break; }
         } catch (err) { misses++; if (err.known) misses = 9; if (misses >= 5) toast(err.message, true); }
         if (misses >= 5) break;
         drawSync(c);
@@ -895,6 +923,8 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
       }
       mailSync = false;
       if (!main.contains(syncBtn)) return;
+      amount.disabled = false;
+      if (reached) { toast('הקבוצה הועברה ל-Kit'); viewMail(main); return; }
       if (finished) { toast('כל הנמענים הועברו ל-Kit'); viewMail(main); } else drawSync(c);
     };
     syncBtn.onclick = () => { if (mailSync) mailSync = false; else syncLoop(); };
@@ -902,6 +932,54 @@ ${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentatio
       try { await mailCall({ action: 'retry' }); viewMail(main); } catch (err) { toast(err.message, true); }
     };
     drawSync(c);
+
+    // ----- ניהול הרשימה: חיפוש, הוספה ומחיקה -----
+    const listBox = main.querySelector('[data-mail-list]');
+    const stateText = r => r.status === 'synced' ? (r.source === 'site' ? 'נרשם באתר' : 'ברשימת השליחה') : r.status === 'pending' ? 'ממתין להעברה' : `לא פעיל: ${r.error || 'שגיאה'}`;
+    const find = async (q, from) => {
+      if (!from) listBox.innerHTML = '<p class="adm-hint">מחפש...</p>';
+      try {
+        const r = await mailCall({ action: 'list', q, from });
+        const html = r.rows.map(p => `<div class="adm-mail-person"><div><b dir="ltr">${esc(p.email)}</b><small>${p.name ? esc(p.name) + ' · ' : ''}${esc(stateText(p))}</small></div><button class="adm-btn adm-btn--danger adm-btn--sm" type="button" data-mail-remove="${esc(p.email)}" aria-label="מחיקת ${esc(p.email)}">מחיקה</button></div>`).join('');
+        listBox.querySelector('[data-mail-more]')?.remove();
+        if (from) listBox.insertAdjacentHTML('beforeend', html); else listBox.innerHTML = html || '<p class="adm-hint">לא נמצאו כתובות.</p>';
+        if (r.more) {
+          listBox.insertAdjacentHTML('beforeend', '<button class="adm-link" type="button" data-mail-more>להציג עוד</button>');
+          listBox.querySelector('[data-mail-more]').onclick = () => find(q, from + r.rows.length);
+        }
+      } catch (err) { if (!from) listBox.innerHTML = ''; toast(err.message, true); }
+    };
+    main.querySelector('[data-mail-find]').onsubmit = e => { e.preventDefault(); find(e.target.elements.q.value.trim(), 0); };
+    listBox.onclick = async e => {
+      const b = e.target.closest('[data-mail-remove]');
+      if (!b) return;
+      const email = b.dataset.mailRemove;
+      if (!confirm(`למחוק את ${email}? הכתובת תוסר גם מ-Kit ולא תקבל יותר את העיתון. אם היא כבר עברה ל-Kit, רק האדם עצמו יוכל להירשם שוב.`)) return;
+      b.disabled = true;
+      try { await mailCall({ action: 'remove', email }); b.closest('.adm-mail-person').remove(); toast('הכתובת נמחקה'); }
+      catch (err) { toast(err.message, true); b.disabled = false; }
+    };
+    main.querySelector('[data-mail-add]').onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target.elements, btn = e.target.querySelector('button');
+      const email = f.email.value.trim().toLowerCase();
+      btn.disabled = true;
+      try {
+        const r = await mailCall({ action: 'import', consent: f.consent.value, contacts: [{ email, name: f.name.value.trim() }] });
+        if (!r.added && !r.existing) throw new Error('כתובת המייל לא תקינה');
+        toast(r.added ? 'הכתובת נוספה. עכשיו צריך להעביר אותה ל-Kit.' : 'הכתובת כבר ברשימה');
+        if (r.added) { viewMail(main); return; }
+      } catch (err) { toast(err.message, true); }
+      btn.disabled = false;
+    };
+    const clearBtn = main.querySelector('[data-mail-clear]');
+    if (clearBtn) clearBtn.onclick = async () => {
+      if (mailSync) { toast('קודם עוצרים את ההעברה ל-Kit', true); return; }
+      if (!confirm(`למחוק את הכתובות שהגיעו מקובץ ועוד לא עברו ל-Kit (עד ${num(c.pending + c.error)})? אי אפשר לבטל, אבל אפשר להעלות קובץ מחדש.`)) return;
+      clearBtn.disabled = true;
+      try { const r = await mailCall({ action: 'clear' }); toast(`נמחקו ${num(r.removed)} כתובות`); viewMail(main); }
+      catch (err) { toast(err.message, true); clearBtn.disabled = false; }
+    };
 
     // ----- הגדרות ונתונים -----
     main.querySelector('[data-mail-setup]').onsubmit = async e => {

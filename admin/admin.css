@@ -187,3 +187,14 @@
 .adm-item--mail { grid-template-columns: 1fr auto; }
 .adm progress { width: 100%; height: 12px; accent-color: var(--a-yellow); }
 .adm-btn[hidden], .adm-link[hidden] { display: none; }
+.adm-mail-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.adm-mail-list { display: grid; gap: 8px; }
+.adm-mail-list:empty { display: none; }
+.adm-mail-person { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--a-line); border-radius: 14px; }
+.adm-mail-person > div { display: grid; gap: 2px; min-width: 0; }
+.adm-mail-person b { overflow-wrap: anywhere; text-align: right; }
+.adm-mail-add > summary { padding: 8px 0; font-weight: 800; cursor: pointer; color: var(--a-teal); }
+.adm-mail-clear { display: grid; gap: 10px; justify-items: start; padding-top: 14px; border-top: 1px solid var(--a-line); }
+.adm-mail-amount { width: auto; }
+.adm-btn--danger { background: #fff; color: #B3261E; border: 2px solid #E7B8B5; }
+.adm-btn--danger:hover { background: #FCEDEC; }
