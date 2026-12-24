@@ -140,7 +140,7 @@ for (const a of articles) {
 <h1>${esc(a.title)}</h1>
 ${a.teaser ? `<p class="lead">${esc(a.teaser)}</p>` : ''}
 ${img ? `<figure class="fig"><a href="${esc(img)}"><img src="${esc(img)}" alt="${esc(a.title)} – הכתבה כפי שהתפרסמה בעיתון ${NAME}${a.issue ? `, גיליון ${esc(a.issue)}` : ''}"></a><figcaption class="crumbs">לחצו על התמונה כדי לקרוא את הכתבה בגודל מלא.</figcaption></figure>` : ''}
-<div class="btns">${a.issue ? `<a class="btn" href="/#gilayon-${esc(a.issue)}${a.page ? '-' + esc(a.page) : ''}">לדפדוף בגיליון ${esc(a.issue)}${a.page ? ` בעמוד ${esc(a.page)}` : ''}</a>` : ''}<a class="btn btn--ink" href="/#katava-${encodeURIComponent(a.id)}">לקריאה באתר</a><a class="btn btn--line" href="/#articles">לכל הכתבות</a></div>
+<div class="btns">${i ? `<a class="btn" href="/#gilayon-${esc(a.issue)}${a.page ? '-' + esc(a.page) : ''}">לדפדוף בגיליון ${esc(a.issue)}${a.page ? ` בעמוד ${esc(a.page)}` : ''}</a>` : ''}<a class="btn btn--ink" href="/#katava-${encodeURIComponent(a.id)}">לקריאה באתר</a><a class="btn btn--line" href="/#articles">לכל הכתבות</a></div>
 </article>
 ${others.length ? `<h2>עוד מגיליון ${esc(a.issue)}</h2><ul class="list">${others.map(artLink).join('')}</ul>` : ''}
 ${i ? `<p><a href="/gilayon/${slugNum(i.num)}/">לעמוד של ${esc(issueName(i))}</a></p>` : ''}`;

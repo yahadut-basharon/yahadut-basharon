@@ -322,7 +322,7 @@
     $('reader-title').textContent = a.title;
     $('reader-meta').textContent = [a.date, a.issue && `גיליון ${a.issue}`, a.page && `עמוד ${a.page}`].filter(Boolean).join(' · ');
     $('reader-text').replaceChildren(...String(a.body || '').split(/\n+/).filter(Boolean).map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
-    $('reader-page').hidden = !a.issue;
+    $('reader-page').hidden = !iss; // הגיליון עוד לא באתר: אין לאן לדפדף
     $('reader-share').href = shareHref(a);
     history.replaceState(null, '', '#katava-' + encodeURIComponent(a.id));
     reader.hidden = false;
