@@ -170,3 +170,20 @@
 .adm-item__act { display: flex; align-items: center; gap: 6px; }
 .adm-item__act .adm-link:disabled { opacity: .3; }
 .adm-push-auto { margin: 0 0 14px; font-size: 15px; }
+
+/* דיוור */
+.adm-mail-arts { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.adm-mail-arts legend { margin-bottom: 8px; padding: 0; font-size: 14px; font-weight: 700; color: var(--a-muted); }
+.adm-mail-arts .adm-check { align-items: flex-start; font-weight: 500; line-height: 1.4; }
+.adm-check input { flex: none; }
+.adm-mail-preview summary, .adm-mail-settings > summary { padding: 8px 0; font-weight: 800; cursor: pointer; color: var(--a-teal); }
+.adm-mail-preview iframe { display: block; width: 100%; height: 520px; border: 2px solid var(--a-line); border-radius: 14px; background: #fff; }
+.adm-mail-steps { display: flex; flex-wrap: wrap; gap: 10px; }
+.adm-mail-steps .adm-btn { flex: 1 1 210px; }
+.adm-mail-import, [data-mail-syncbox] { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid var(--a-line); }
+.adm-mail-import[hidden], [data-mail-syncbox][hidden] { display: none; }
+.adm-mail-h { margin: 22px 0 12px !important; font-size: 19px; }
+.adm-mail-settings { margin-top: 18px; }
+.adm-item--mail { grid-template-columns: 1fr auto; }
+.adm progress { width: 100%; height: 12px; accent-color: var(--a-yellow); }
+.adm-btn[hidden], .adm-link[hidden] { display: none; }

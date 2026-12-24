@@ -205,7 +205,8 @@
     { id: 'texts', label: 'טקסטים' },
     { id: 'images', label: 'לוגו ותמונות' },
     { id: 'settings', label: 'פרטי קשר וצבעים' },
-    { id: 'push', label: 'התראות' }
+    { id: 'push', label: 'התראות' },
+    { id: 'mail', label: 'דיוור' }
   ];
   let tab = (p => TABS.some(t => t.id === p) ? p : 'leads')(new URLSearchParams(location.search).get('admin'));
   let dirty = {};
@@ -259,7 +260,7 @@
     root.querySelectorAll('.adm-tab').forEach(b => b.classList.toggle('adm-tab--on', b.dataset.tab === id));
     const main = root.querySelector('.adm-main');
     main.onclick = main.onchange = main.oninput = null;
-    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, videos: viewVideos, clients: viewClients, texts: viewTexts, images: viewImages, settings: viewSettings, push: viewPush })[id](main);
+    ({ leads: viewLeads, articles: viewArticles, issues: viewIssues, videos: viewVideos, clients: viewClients, texts: viewTexts, images: viewImages, settings: viewSettings, push: viewPush, mail: viewMail })[id](main);
   }
 
   function markDirty(key, value) {
@@ -553,6 +554,373 @@
       writeList('data.issues', [{ num, title: f.title.value.trim(), date: f.date.value.trim(), pdf, cover }, ...list]);
       if (!list.length || num > list[0].num) pendingIssue = { num, title: f.title.value.trim() };
       viewIssues(main); toast('הגיליון נוסף. לחצו "שמירה" כדי לפרסם.');
+    };
+  }
+
+  // ---------- דיוור: העיתון במייל, דרך Kit ----------
+  const SITE = 'https://yahadut-basharon.co.il';
+  const XLSX_JS = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+  const XLSX_SRI = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';
+  const MAIL_RE = /[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi;
+  let mailDraft = null;  // מה שנכתב בטופס, כדי שלא יימחק במעבר בין לשוניות
+  let mailFile = null;   // הנמענים שנקראו מהקובץ ועוד לא הועלו
+  let mailSync = false;  // האם ההעברה ל-Kit רצה עכשיו
+
+  // במצב הדגמה הכל קורה רק בזיכרון של הדפדפן, ושום מייל לא נשלח
+  const mailDemo = {
+    connected: false, me: 'you@example.com', form_id: 1, from_email: 'iton@yahadut-basharon.co.il', limit: 10000, active: 0,
+    forms: [{ id: 1, name: 'הרשמה מהאתר' }], senders: [{ email: 'iton@yahadut-basharon.co.il', name: 'יהדות בשרון', status: 'confirmed' }],
+    counts: { pending: 0, synced: 0, error: 0, site: 0, site_week: 0 }, log: [], seen: new Set()
+  };
+  async function mailDemoCall(b) {
+    const d = mailDemo, now = new Date().toISOString();
+    await new Promise(r => setTimeout(r, 250));
+    if (b.action === 'status') return JSON.parse(JSON.stringify({ ...d, seen: undefined, ok: true }));
+    if (b.action === 'setup') { d.connected = true; if ('form_id' in b) d.form_id = Number(b.form_id) || null; if ('from_email' in b) d.from_email = b.from_email; }
+    if (b.action === 'import') { const fresh = b.contacts.filter(c => !d.seen.has(c.email)); fresh.forEach(c => d.seen.add(c.email)); d.counts.pending += fresh.length; return { ok: true, added: fresh.length, existing: b.contacts.length - fresh.length }; }
+    if (b.action === 'sync') { const n = Math.min(25, d.counts.pending); d.counts.pending -= n; d.counts.synced += n; d.active += n; return { ok: true, done: n, failed: 0, slow: false, counts: { ...d.counts } }; }
+    if (b.action === 'test' || b.action === 'send') {
+      d.log.unshift({ issue: b.issue, kind: b.action === 'test' ? 'test' : 'all', status: 'sent', subject: b.subject, content_hash: await letterHash(b), broadcast_id: 1, created_at: now });
+      return { ok: true, to: d.me };
+    }
+    if (b.action === 'stats') return { ok: true, stats: { recipients: d.active, open_rate: 0, click_rate: 0, unsubscribes: 0, status: 'draft' } };
+    return { ok: true };
+  }
+
+  async function mailCall(body) {
+    if (!S.LIVE) return mailDemoCall(body);
+    const { data, error } = await sb.functions.invoke('mail', { body });
+    if (!error) return data;
+    let text = '';
+    try { text = (await error.context.json()).error; } catch { /* אין תשובה מפורטת */ }
+    const err = new Error(text || 'אין חיבור לשירות הדיוור. נסו שוב בעוד רגע.');
+    err.known = Boolean(text);
+    throw err;
+  }
+
+  async function letterHash(m) {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m.subject + '\n' + m.preview + '\n' + m.html));
+    return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  const oneLine = s => String(s ?? '').replace(/[{}]/g, '').replace(/\s+/g, ' ').trim();
+  function issueLinks(i) {
+    const abs = u => (/^https:\/\//.test(u || '') ? u : u ? `${SITE}/${u}` : '');
+    const cover = okImg(i.cover) ? i.cover : i.folder ? i.folder + '/cover.jpg' : '';
+    return { read: i.folder ? `${SITE}/?source=mail#gilayon-${i.num}` : abs(i.pdf) || `${SITE}/?source=mail`, pdf: abs(i.pdf), cover: /^data:/.test(cover) ? '' : abs(cover) };
+  }
+
+  // המייל עצמו. בנוי מטבלאות ומעיצוב בתוך התגיות, כי כך תוכנות המייל מציגות אותו נכון.
+  function letterHtml(i, d, arts) {
+    const l = issueLinks(i);
+    const p = 'margin:0;font-family:Arial,sans-serif;text-align:right;';
+    const picked = arts.filter(a => d.arts.includes(a.id));
+    return `<div dir="rtl" lang="he" style="direction:rtl;text-align:right;background:#FFF6F1;padding:20px 8px;">
+<table role="presentation" dir="rtl" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;margin:0 auto;background:#ffffff;border-top:8px solid #F26722;">
+<tr><td align="center" style="padding:26px 24px 8px;"><a href="${SITE}/?source=mail"><img src="${SITE}/assets/logo.png" width="230" alt="יהדות בשרון" style="display:block;width:230px;max-width:70%;height:auto;border:0;"></a></td></tr>
+<tr><td style="padding:14px 28px 0;"><h1 style="${p}font-size:28px;line-height:1.25;color:#231F20;text-align:center;">גיליון ${esc(i.num)} כבר כאן${i.title ? `<br><span style="color:#C94A0C;">${esc(oneLine(i.title))}</span>` : ''}</h1></td></tr>
+${d.intro ? `<tr><td style="padding:14px 28px 0;"><p style="${p}font-size:18px;line-height:1.6;color:#231F20;">${esc(String(d.intro).replace(/[{}]/g, '').trim()).replace(/\n/g, '<br>')}</p></td></tr>` : ''}
+${l.cover ? `<tr><td align="center" style="padding:22px 28px 0;"><a href="${esc(l.read)}"><img src="${esc(l.cover)}" width="300" alt="שער גיליון ${esc(i.num)}" style="display:block;width:300px;max-width:100%;height:auto;border:1px solid #E6E0DE;"></a></td></tr>` : ''}
+<tr><td align="center" style="padding:22px 28px 6px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#F26722" style="border-radius:30px;"><a href="${esc(l.read)}" style="display:inline-block;padding:16px 38px;font-family:Arial,sans-serif;font-size:19px;font-weight:bold;color:#231F20;text-decoration:none;">לקריאת הגיליון</a></td></tr></table></td></tr>
+${l.pdf && l.pdf !== l.read ? `<tr><td align="center" style="padding:8px 28px 0;"><a href="${esc(l.pdf)}" style="font-family:Arial,sans-serif;font-size:16px;color:#231F20;">להורדת הגיליון (PDF)</a></td></tr>` : ''}
+${picked.length ? `<tr><td style="padding:26px 28px 0;"><h2 style="${p}font-size:21px;color:#231F20;">השבוע בעיתון</h2></td></tr>
+${picked.map(a => `<tr><td style="padding:12px 28px 0;"><table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-right:5px solid #F26722;padding:4px 14px;"><a href="${SITE}/?source=mail#katava-${encodeURIComponent(a.id)}" style="${p}display:block;font-size:18px;line-height:1.4;font-weight:bold;color:#231F20;text-decoration:none;">${esc(oneLine(a.title))}</a></td></tr></table></td></tr>`).join('\n')}` : ''}
+<tr><td align="center" style="padding:28px 28px 26px;"><a href="${SITE}/?source=mail" style="font-family:Arial,sans-serif;font-size:17px;font-weight:bold;color:#C94A0C;">לכל הכתבות והגיליונות באתר</a></td></tr>
+<tr><td bgcolor="#231F20" style="padding:20px 28px;"><p style="${p}font-size:14px;line-height:1.7;color:#ECE7E5;text-align:center;">קיבלתם את המייל כי ביקשתם לקבל את עיתון "יהדות בשרון". העיתון כולל פרסומות.<br><a href="{{ unsubscribe_url }}" style="color:#FFB37A;">להסרה מהרשימה</a><br>{{ address }}</p></td></tr>
+</table></div>`;
+  }
+
+  // קריאת קובץ הנמענים: אקסל, CSV או טקסט. מחפשים מיילים בכל התאים, ושם אם יש עמודה כזו.
+  async function readContacts(file) {
+    let rows;
+    if (/\.(xlsx|xls|ods)$/i.test(file.name)) {
+      if (!window.XLSX) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          Object.assign(s, { src: XLSX_JS, integrity: XLSX_SRI, crossOrigin: 'anonymous', onload: resolve, onerror: () => reject(new Error('לא הצלחנו לטעון את קורא האקסל. נסו שוב, או שמרו את הקובץ כ-CSV.')) });
+          document.head.append(s);
+        });
+      }
+      const book = window.XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      rows = book.SheetNames.flatMap(n => [...window.XLSX.utils.sheet_to_json(book.Sheets[n], { header: 1, raw: false, defval: '' }), null]);
+    } else {
+      const buf = await file.arrayBuffer();
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { text = new TextDecoder('windows-1255').decode(buf); }
+      rows = text.split(/\r?\n/).map(r => r.split(/[,;\t]/).map(c => c.replace(/^\s*"|"\s*$/g, '').trim()));
+    }
+    const found = new Map();
+    let dup = 0, bad = 0, nameCols = null;
+    for (const row of rows) {
+      if (!row) { nameCols = null; continue; } // גיליון חדש בקובץ
+      const cells = row.map(c => String(c ?? '').trim());
+      const mails = cells.flatMap(c => c.toLowerCase().match(MAIL_RE) || []);
+      if (!mails.length) {
+        const cols = cells.map((c, n) => (/^(שם|שם מלא|שם פרטי|שם משפחה|name|full name|first name|last name)$/i.test(c) ? n : -1)).filter(n => n >= 0);
+        if (cols.length) nameCols = cols;
+        else if (cells.some(c => c.includes('@'))) bad++;
+        continue;
+      }
+      const name = nameCols && mails.length === 1 ? nameCols.map(n => cells[n] || '').filter(c => !c.includes('@')).join(' ').trim().slice(0, 80) : '';
+      for (const m of mails) {
+        const email = m.replace(/^['.]+|\.+$/g, '');
+        if (email.length > 200 || email.includes('..')) { bad++; continue; }
+        if (found.has(email)) dup++; else found.set(email, { email, name });
+      }
+    }
+    return { file: file.name, contacts: [...found.values()], dup, bad };
+  }
+
+  async function viewMail(main) {
+    main.innerHTML = '<p class="adm-empty">טוען...</p>';
+    let st;
+    try { st = await mailCall({ action: 'status' }); }
+    catch (err) {
+      if (tab !== 'mail') return;
+      main.innerHTML = `
+        <div class="adm-head"><div><h2>דיוור</h2><p>העיתון השבועי, ישר למייל של הקוראים.</p></div></div>
+        <div class="adm-card adm-group adm-group--flat"><p>${err.known ? esc(err.message) : 'שירות הדיוור עוד לא מותקן בענן, או שאין חיבור. בקשו מ-Claude, והוא ידריך אתכם.'}</p></div>`;
+      return;
+    }
+    if (tab !== 'mail') return;
+    const head = '<div class="adm-head"><div><h2>דיוור</h2><p>העיתון השבועי, ישר למייל של הקוראים.</p></div></div>';
+
+    const keyForm = `
+      <form class="adm-card adm-group adm-group--flat" data-mail-key>
+        <h3>${st.connected ? 'החלפת המפתח של Kit' : 'חיבור ל-Kit'}</h3>
+        ${field('מפתח (V4 API Key)', '<input name="key" type="password" dir="ltr" autocomplete="off" required minlength="10">', 'ב-Kit: Settings, ואז Developer. המפתח נשמר בענן, נעול, ולא מופיע שוב. לא שולחים אותו לאף אחד.')}
+        <button class="adm-btn adm-btn--yellow" type="submit">חיבור</button>
+      </form>`;
+    const bindKey = () => {
+      main.querySelector('[data-mail-key]').onsubmit = async e => {
+        e.preventDefault();
+        const btn = e.target.querySelector('button');
+        btn.disabled = true;
+        try { await mailCall({ action: 'setup', key: e.target.elements.key.value }); toast('Kit מחובר'); viewMail(main); }
+        catch (err) { toast(err.message, true); btn.disabled = false; }
+      };
+    };
+    if (!st.connected) {
+      main.innerHTML = `${head}${st.problem ? `<p class="adm-hint adm-push-auto">${esc(st.problem)}</p>` : ''}${keyForm}`;
+      bindKey();
+      return;
+    }
+
+    const issues = readList('data.issues').filter(i => !i.label).sort((a, b) => b.num - a.num).slice(0, 6);
+    const c = st.counts, num = n => Number(n || 0).toLocaleString('he-IL');
+    const artsOf = n => readList('data.articles').filter(a => Number(a.issue) === Number(n));
+    const freshDraft = i => ({
+      num: i.num, subject: `גיליון ${i.num} כבר כאן${i.title ? ` · ${oneLine(i.title)}` : ''}`,
+      preview: oneLine((artsOf(i.num)[0] || {}).title) || 'הגיליון החדש של יהדות בשרון', intro: '', arts: artsOf(i.num).slice(0, 5).map(a => a.id)
+    });
+    if (issues[0] && (!mailDraft || !issues.some(i => i.num === mailDraft.num))) mailDraft = freshDraft(issues[0]);
+    const wasSent = n => st.log.find(l => l.kind === 'all' && l.status === 'sent' && Number(l.issue) === Number(n));
+    const when = d => new Date(d).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const missing = [!st.from_email && 'כתובת לשליחה', !st.form_id && 'טופס הרשמה'].filter(Boolean);
+
+    main.innerHTML = `
+      ${head}
+      <div class="adm-stats">
+        <div class="adm-stat adm-stat--2"><b>${st.active === null ? '?' : num(st.active)}</b><span>נמענים פעילים</span></div>
+        <div class="adm-stat adm-stat--1"><b data-mail-pending>${num(c.pending)}</b><span>ממתינים להעברה</span></div>
+        <div class="adm-stat adm-stat--0"><b>${num(c.site_week)}</b><span>נרשמו באתר השבוע</span></div>
+      </div>
+      ${missing.length ? `<p class="adm-hint adm-push-auto">חסר בהגדרות שבתחתית: ${missing.join(', ')}.</p>` : ''}
+      ${mailDraft ? `<form class="adm-card adm-group adm-group--flat" data-mail-form>
+        <h3>שליחת הגיליון</h3>
+        ${field('גיליון', `<select name="num" class="adm-select">${issues.map(i => `<option value="${esc(i.num)}" ${i.num === mailDraft.num ? 'selected' : ''}>${esc(i.num)} · ${esc(i.title)}${wasSent(i.num) ? ' (נשלח)' : ''}</option>`).join('')}</select>`)}
+        ${field('נושא המייל', `<input name="subject" maxlength="120" required value="${esc(mailDraft.subject)}">`)}
+        ${field('שורה שמופיעה ליד הנושא', `<input name="preview" maxlength="150" value="${esc(mailDraft.preview)}">`, 'הטקסט הקטן שרואים ברשימת המיילים, לפני שפותחים.')}
+        ${field('כמה מילים אישיות (לא חובה)', `<textarea name="intro" rows="3" maxlength="800">${esc(mailDraft.intro)}</textarea>`)}
+        <fieldset class="adm-mail-arts"><legend>כותרות שיופיעו במייל</legend>
+          ${artsOf(mailDraft.num).map(a => `<label class="adm-check"><input type="checkbox" name="art" value="${esc(a.id)}" ${mailDraft.arts.includes(a.id) ? 'checked' : ''}><span>${esc(a.title)}</span></label>`).join('') || '<p class="adm-hint">אין באתר כתבות מהגיליון הזה.</p>'}
+        </fieldset>
+        <details class="adm-mail-preview"><summary>איך המייל ייראה</summary><iframe title="תצוגה מקדימה של המייל" sandbox></iframe></details>
+        <div class="adm-mail-steps">
+          <button class="adm-btn adm-btn--ghost-dark" type="button" data-mail-test>1. מייל ניסיון אליי</button>
+          <button class="adm-btn adm-btn--yellow" type="submit" data-mail-send disabled>2. שליחה לכולם</button>
+        </div>
+        <p class="adm-hint" data-mail-note role="status"></p>
+      </form>` : ''}
+
+      <section class="adm-card adm-group adm-group--flat">
+        <h3>הוספת נמענים מקובץ</h3>
+        <p class="adm-hint">אקסל, CSV או טקסט. המערכת מוצאת לבד את המיילים, ומסננת כפולים ושגויים.</p>
+        <div class="adm-image__actions"><label class="adm-btn adm-btn--ghost-dark adm-btn--sm">בחירת קובץ<input type="file" accept=".xlsx,.xls,.ods,.csv,.txt" data-mail-file hidden></label><span class="adm-hint" data-mail-fname></span></div>
+        <form class="adm-mail-import" data-mail-import hidden>
+          <p data-mail-found></p>
+          ${field('איך האנשים ברשימה אישרו לקבל את העיתון?', '<input name="consent" required minlength="3" maxlength="400" placeholder="למשל: נרשמו בטופס באתר, 2025">', 'נשמר ליד כל כתובת, כתיעוד להסכמה.')}
+          <label class="adm-check"><input type="checkbox" name="sure" required><span>כל האנשים בקובץ הסכימו לקבל את העיתון במייל</span></label>
+          <button class="adm-btn adm-btn--yellow" type="submit">הוספה לרשימה</button>
+        </form>
+        <div data-mail-syncbox ${c.pending || c.error ? '' : 'hidden'}>
+          <p data-mail-synctext></p>
+          <progress data-mail-bar max="1" value="0" aria-label="התקדמות ההעברה"></progress>
+          <div class="adm-image__actions">
+            <button class="adm-btn adm-btn--yellow adm-btn--sm" type="button" data-mail-sync>העברה ל-Kit</button>
+            <button class="adm-link" type="button" data-mail-retry ${c.error ? '' : 'hidden'}>לנסות שוב את ${num(c.error)} שנכשלו</button>
+          </div>
+        </div>
+      </section>
+
+      ${st.log.length ? `<h3 class="adm-mail-h">מה נשלח</h3><div class="adm-leads">${st.log.map(l => `
+        <article class="adm-card adm-item adm-item--mail"><div class="adm-item__text"><b>${esc(l.subject)}</b><small>${esc(when(l.created_at))} · ${l.kind === 'test' ? 'מייל ניסיון' : 'לכולם'}${l.status === 'sent' ? '' : ' · לא הושלם'}</small><small data-mail-stat></small></div>
+        ${l.kind === 'all' && l.broadcast_id ? `<button class="adm-btn adm-btn--ghost-dark adm-btn--sm" type="button" data-mail-stats="${esc(l.broadcast_id)}">כמה פתחו?</button>` : ''}</article>`).join('')}</div>` : ''}
+
+      <details class="adm-mail-settings" ${missing.length ? 'open' : ''}><summary>הגדרות הדיוור</summary>
+        <form class="adm-card adm-group adm-group--flat" data-mail-setup>
+          ${field('שולחים מהכתובת', `<select name="from_email" class="adm-select" dir="ltr"><option value="">בחירה</option>${st.senders.map(s => `<option value="${esc(s.email)}" ${s.email === st.from_email ? 'selected' : ''}>${esc(s.email)}</option>`).join('')}</select>`, 'כתובות מוסיפים ומאשרים ב-Kit: Settings, ואז Email.')}
+          ${field('טופס ההרשמה ב-Kit', `<select name="form_id" class="adm-select"><option value="">ההרשמה באתר סגורה</option>${st.forms.map(f => `<option value="${esc(f.id)}" ${Number(f.id) === Number(st.form_id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`, 'הטופס ששולח את מייל האישור לנרשמים. ברגע שבוחרים, ההרשמה מופיעה באתר.')}
+          <button class="adm-btn adm-btn--yellow" type="submit">שמירת ההגדרות</button>
+        </form>
+        ${keyForm}
+      </details>`;
+    bindKey();
+
+    // ----- עריכה, ניסיון ושליחה -----
+    const form = main.querySelector('[data-mail-form]');
+    const letterNow = () => {
+      const i = issues.find(x => x.num === mailDraft.num);
+      return { issue: i.num, subject: oneLine(mailDraft.subject).slice(0, 150), preview: oneLine(mailDraft.preview).slice(0, 200), html: letterHtml(i, mailDraft, artsOf(i.num)) };
+    };
+    let round = 0;
+    const refresh = async () => {
+      if (!form) return;
+      const mine = ++round, m = letterNow(), hash = await letterHash(m);
+      if (mine !== round) return;
+      form.querySelector('iframe').srcdoc = `<!DOCTYPE html><html lang="he" dir="rtl"><meta charset="utf-8"><body style="margin:0">${m.html.replace('{{ unsubscribe_url }}', '#').replace('{{ address }}', '(הכתובת שרשומה ב-Kit)')}</body></html>`;
+      const done = wasSent(m.issue);
+      const tested = st.log.some(l => l.kind === 'test' && l.status === 'sent' && Number(l.issue) === Number(m.issue) && l.content_hash === hash);
+      const ready = Boolean(st.from_email);
+      form.querySelector('[data-mail-test]').disabled = !ready || Boolean(done);
+      const send = form.querySelector('[data-mail-send]');
+      send.disabled = !ready || Boolean(done) || !tested || !st.active;
+      send.textContent = st.active ? `2. שליחה ל-${num(st.active)} נמענים` : '2. שליחה לכולם';
+      form.querySelector('[data-mail-note]').textContent = done ? `הגיליון הזה נשלח לכולם ב-${when(done.created_at)}. כל גיליון נשלח פעם אחת.`
+        : !ready ? 'קודם בוחרים בהגדרות שבתחתית מאיזו כתובת שולחים.'
+        : tested ? 'מייל הניסיון נשלח אליכם. בדקו אותו, ואם הכל טוב, שלחו לכולם.'
+        : 'קודם שולחים מייל ניסיון. אם משנים משהו אחריו, צריך ניסיון חדש.';
+    };
+    if (form) {
+      form.oninput = () => {
+        const f = form.elements;
+        if (Number(f.num.value) !== mailDraft.num) { mailDraft = freshDraft(issues.find(i => i.num === Number(f.num.value))); viewMail(main); return; }
+        Object.assign(mailDraft, { subject: f.subject.value, preview: f.preview.value, intro: f.intro.value, arts: [...form.querySelectorAll('[name="art"]:checked')].map(x => x.value) });
+        refresh();
+      };
+      const run = async (btn, busy, body, success) => {
+        const label = btn.textContent;
+        form.querySelectorAll('.adm-mail-steps button').forEach(b => { b.disabled = true; });
+        btn.textContent = busy;
+        try { const r = await mailCall(body); toast(success(r)); viewMail(main); }
+        catch (err) { toast(err.message, true); btn.textContent = label; await refresh(); form.querySelector('[data-mail-note]').textContent = err.message; }
+      };
+      form.querySelector('[data-mail-test]').onclick = e => {
+        if (!form.reportValidity()) return;
+        run(e.currentTarget, 'שולח ניסיון...', { action: 'test', ...letterNow() }, r => `מייל ניסיון בדרך אל ${r.to}`);
+      };
+      form.onsubmit = e => {
+        e.preventDefault();
+        const m = letterNow();
+        if (!confirm(`לשלוח את "${m.subject}" ל-${num(st.active)} נמענים? אחרי השליחה אי אפשר לבטל.`)) return;
+        run(form.querySelector('[data-mail-send]'), 'שולח...', { action: 'send', ...m }, () => 'הגיליון בדרך לכל הנמענים!');
+      };
+      refresh();
+    }
+
+    // ----- קובץ נמענים -----
+    const imp = main.querySelector('[data-mail-import]');
+    const showFile = () => {
+      imp.hidden = !(mailFile && mailFile.contacts.length);
+      main.querySelector('[data-mail-fname]').textContent = mailFile ? mailFile.file : '';
+      if (mailFile) main.querySelector('[data-mail-found]').textContent = `נמצאו ${num(mailFile.contacts.length)} כתובות.${mailFile.dup ? ` כפולות שסוננו: ${num(mailFile.dup)}.` : ''}${mailFile.bad ? ` שגויות שסוננו: ${num(mailFile.bad)}.` : ''}${st.limit && (st.active || 0) + c.pending + mailFile.contacts.length > st.limit ? ` שימו לב: החשבון ב-Kit מוגבל ל-${num(st.limit)} נמענים.` : ''}`;
+    };
+    main.querySelector('[data-mail-file]').onchange = async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      if (file.size > 20 * 1024 * 1024) { toast('הקובץ גדול מ-20MB', true); return; }
+      try {
+        mailFile = await readContacts(file);
+        if (!mailFile.contacts.length) toast('לא מצאנו כתובות מייל בקובץ', true);
+        showFile();
+      } catch (err) { mailFile = null; showFile(); toast(err.message || 'לא הצלחנו לקרוא את הקובץ', true); }
+    };
+    showFile();
+    imp.onsubmit = async e => {
+      e.preventDefault();
+      const btn = imp.querySelector('button');
+      btn.disabled = true;
+      let added = 0, existing = 0;
+      try {
+        for (let n = 0; n < mailFile.contacts.length; n += 500) {
+          btn.textContent = `מעלה ${num(n)} מתוך ${num(mailFile.contacts.length)}...`;
+          const r = await mailCall({ action: 'import', consent: imp.elements.consent.value, contacts: mailFile.contacts.slice(n, n + 500) });
+          added += r.added; existing += r.existing;
+        }
+        mailFile = null;
+        toast(`נוספו ${num(added)} כתובות.${existing ? ` ${num(existing)} כבר היו ברשימה.` : ''}`);
+        viewMail(main);
+      } catch (err) { toast(`${err.message} אפשר ללחוץ שוב, מה שכבר עלה לא יוכפל.`, true); btn.disabled = false; btn.textContent = 'הוספה לרשימה'; }
+    };
+
+    // ----- העברה ל-Kit: עד 100 נמענים בדקה, לפי המגבלה שלהם -----
+    const syncBtn = main.querySelector('[data-mail-sync]');
+    const drawSync = k => {
+      const box = main.querySelector('[data-mail-syncbox]');
+      box.hidden = !(k.pending || k.error);
+      main.querySelector('[data-mail-pending]').textContent = num(k.pending);
+      main.querySelector('[data-mail-synctext]').textContent = k.pending
+        ? `${num(k.pending)} נמענים ממתינים. ההעברה לוקחת ${k.pending > 100 ? `בערך ${num(Math.ceil(k.pending / 100))} דקות` : 'כדקה'}, והדף צריך להישאר פתוח. אם הוא נסגר, אפשר להמשיך מאותו מקום.`
+        : 'כל הנמענים הועברו.';
+      main.querySelector('[data-mail-bar]').value = k.synced / Math.max(1, k.synced + k.pending);
+      syncBtn.hidden = !k.pending;
+      syncBtn.textContent = mailSync ? 'עצירה' : 'העברה ל-Kit';
+    };
+    const syncLoop = async () => {
+      mailSync = true; drawSync(c);
+      let misses = 0, finished = false;
+      while (mailSync && main.contains(syncBtn)) {
+        const started = Date.now();
+        try {
+          const r = await mailCall({ action: 'sync' });
+          misses = r.slow && !r.done ? misses + 1 : 0;
+          Object.assign(c, r.counts);
+          if (!r.counts.pending) { finished = true; break; }
+        } catch (err) { misses++; if (err.known) misses = 9; if (misses >= 5) toast(err.message, true); }
+        if (misses >= 5) break;
+        drawSync(c);
+        const pause = S.LIVE ? (misses ? 30000 : 15000) : 400;
+        while (mailSync && main.contains(syncBtn) && Date.now() - started < pause) await new Promise(r => setTimeout(r, 200));
+      }
+      mailSync = false;
+      if (!main.contains(syncBtn)) return;
+      if (finished) { toast('כל הנמענים הועברו ל-Kit'); viewMail(main); } else drawSync(c);
+    };
+    syncBtn.onclick = () => { if (mailSync) mailSync = false; else syncLoop(); };
+    main.querySelector('[data-mail-retry]').onclick = async () => {
+      try { await mailCall({ action: 'retry' }); viewMail(main); } catch (err) { toast(err.message, true); }
+    };
+    drawSync(c);
+
+    // ----- הגדרות ונתונים -----
+    main.querySelector('[data-mail-setup]').onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target.elements;
+      try { await mailCall({ action: 'setup', from_email: f.from_email.value, form_id: f.form_id.value }); toast('ההגדרות נשמרו'); viewMail(main); }
+      catch (err) { toast(err.message, true); }
+    };
+    main.onclick = async e => {
+      const b = e.target.closest('[data-mail-stats]');
+      if (!b) return;
+      b.disabled = true;
+      const out = b.closest('article').querySelector('[data-mail-stat]');
+      try {
+        const { stats: s } = await mailCall({ action: 'stats', id: Number(b.dataset.mailStats) });
+        const pct = v => `${Math.round(Number(v || 0) * 10) / 10}%`;
+        out.textContent = s ? `נשלח ל-${num(s.recipients)} · פתחו ${pct(s.open_rate)} · לחצו ${pct(s.click_rate)} · הסירו את עצמם ${num(s.unsubscribes)}` : 'אין עדיין נתונים';
+      } catch (err) { out.textContent = err.message; }
+      b.disabled = false;
     };
   }
 

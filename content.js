@@ -193,22 +193,70 @@
     });
   }
 
+  // ---------- הרשמה לעיתון במייל ----------
+  async function setupMail() {
+    const box = document.getElementById('mail');
+    const form = document.getElementById('mail-form');
+    if (!box || !form) return;
+    let open = !LIVE;
+    if (LIVE) {
+      try {
+        const res = await fetch(`${CFG.supabaseUrl}/rest/v1/rpc/mail_open`, { method: 'POST', headers: headers(), body: '{}' });
+        open = res.ok && (await res.json()) === true;
+      } catch { open = false; }
+    }
+    if (!open) return;
+    box.hidden = false;
+    document.querySelectorAll('[data-mail-link]').forEach(a => { a.hidden = false; });
+    if (location.hash === '#mail') box.scrollIntoView();
+
+    const f = form.elements;
+    const msg = form.querySelector('.mail-form__msg');
+    const button = form.querySelector('.mail-form__btn');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const email = f.email.value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { msg.textContent = 'כתובת המייל לא נראית תקינה. בדקו אותה שוב.'; f.email.focus(); return; }
+      if (!f.consent.checked) { msg.textContent = 'כדי שנוכל לשלוח, צריך לסמן את תיבת האישור.'; f.consent.focus(); return; }
+      button.disabled = true;
+      msg.textContent = 'רושמים אתכם...';
+      try {
+        if (LIVE) {
+          const res = await fetch(`${CFG.supabaseUrl}/functions/v1/mail`, {
+            method: 'POST', headers: headers(),
+            body: JSON.stringify({ action: 'signup', email, name: f.name.value.trim(), consent: true, company: f.company.value })
+          });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok || !out.ok) throw new Error(res.status === 400 || res.status === 429 ? out.error : '');
+        }
+        form.hidden = true;
+        const done = box.querySelector('.mail-form__done');
+        done.hidden = false;
+        done.focus();
+      } catch (err) {
+        button.disabled = false;
+        msg.textContent = err.message && /[\u05d0-\u05ea]/.test(err.message) ? err.message : 'ההרשמה לא הצליחה. נסו שוב בעוד רגע.';
+      }
+    });
+  }
+
   // ---------- טעינה ----------
   async function init() {
     collectDefaults();
     try { Object.assign(state, await loadContent()); } catch { /* נשארים עם התוכן המקורי */ }
     apply(state);
     setupForm();
+    setupMail();
 
     // אזור הניהול נפתח גם כשחוזרים מקישור הכניסה שבמייל
     const fromEmail = /(access_token|error_description)=/.test(location.hash);
     if (new URLSearchParams(location.search).has('admin') || fromEmail) {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
-      css.href = 'admin/admin.css?v=43';
+      css.href = 'admin/admin.css?v=44';
       document.head.append(css);
       const js = document.createElement('script');
-      js.src = 'admin/admin.js?v=43';
+      js.src = 'admin/admin.js?v=44';
       document.body.append(js);
     }
   }

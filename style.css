@@ -720,3 +720,29 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .app-bar__bell { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 13px; color: #fff; background: var(--yellow); }
 .app-bar__bell svg { width: 26px; height: 26px; }
 .is-app .app-sec#notify:not([hidden]) { display: block !important; }
+
+/* ---------- העיתון במייל ---------- */
+.mail-sec { padding-top: 0; }
+[data-mail-link][hidden] { display: none; }
+.group.group--mail { grid-template-columns: auto 1fr; }
+.mail-form, .mail-form__done { grid-column: 1 / -1; }
+.mail-form { display: grid; gap: 14px; }
+.mail-form[hidden], .mail-form__done[hidden] { display: none; }
+.mail-form__field { display: grid; gap: 6px; font-size: 16px; font-weight: 700; color: var(--on-dark); }
+.mail-form__field input { width: 100%; min-height: 54px; padding: 12px 18px; border: 2px solid transparent; border-radius: 16px; background: #fff; color: var(--ink); font: inherit; font-size: 17px; font-weight: 500; }
+.mail-form__field input[dir="ltr"] { text-align: left; }
+.mail-form__field input:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 35%, transparent); }
+.mail-form__btn { width: 100%; justify-content: center; }
+.mail-form__btn:disabled { opacity: .6; }
+.mail-form__ok { display: flex; align-items: flex-start; gap: 12px; font-size: 16px; line-height: 1.5; color: var(--on-dark); cursor: pointer; }
+.mail-form__ok input { flex: none; width: 24px; height: 24px; margin-top: 1px; accent-color: var(--yellow); }
+.mail-form__ok input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+.mail-form__msg { font-size: 16px; font-weight: 700; color: var(--teal); }
+.mail-form__msg:empty { display: none; }
+.mail-form__done { padding: 18px 20px; border-radius: 18px; background: rgb(255 255 255 / .1); font-size: 18px; font-weight: 700; line-height: 1.5; color: #fff; }
+.mail-form__done:focus { outline: none; }
+@media (min-width: 820px) {
+  .mail-form { grid-template-columns: 1fr 1.3fr auto; align-items: end; }
+  .mail-form__btn { width: auto; min-height: 54px; }
+  .mail-form__ok, .mail-form__msg { grid-column: 1 / -1; }
+}
